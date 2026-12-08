@@ -41,7 +41,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"],
 NCBI_BASE     = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 TOOL_NAME     = "nextium_sword_rag"
 CONTACT_EMAIL = "nextium@nextium.ai"
-NCBI_API_KEY  = "18f5823cb9398793779c06613d7ecd243108"  # NCBI E-utilities
+NCBI_API_KEY  = os.environ.get("NCBI_API_KEY", "")  # NCBI E-utilities
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -3447,17 +3447,17 @@ API_KEYS = {
     "epo_client_id":   None,   # https://developers.epo.org/
     "epo_client_secret":None,  # same
     "web_of_science":  None,   # https://developer.clarivate.com/
-    "scopus":          "32eee97247eeb3756a1a1485c46f5441",  # Elsevier/Scopus
+    "scopus":          os.environ.get("ELSEVIER_API_KEY", ""),  # Elsevier/Scopus
     "mendeley_client_id":     "22806",           # Mendeley OAuth2
-    "mendeley_client_secret": "EKVfeglUMOlhwX8H",  # Mendeley OAuth2
+    "mendeley_client_secret": os.environ.get("MENDELEY_CLIENT_SECRET", ""),  # Mendeley OAuth2
     "nice":            None,   # https://api.nice.org.uk/
     "omim":            None,   # https://www.omim.org/api
     "drugbank":        None,   # https://go.drugbank.com/releases/latest
-    "core":            "ZYbILBdaVv8TsJ9qlykj0CnNR54MXHQE",  # CORE open access
+    "core":            os.environ.get("CORE_API_KEY", ""),  # CORE open access
     "wipo":            None,   # https://www.wipo.int/patentscope/en/data/
     "eudravigilance":  None,   # https://eudravigilance.ema.europa.eu
-    "openfda":         "18f5823cb9398793779c06613d7ecd243108",
-    "ncbi":            "18f5823cb9398793779c06613d7ecd243108",
+    "openfda":         os.environ.get("OPENFDA_API_KEY", ""),
+    "ncbi":            os.environ.get("NCBI_API_KEY", ""),
 }
 
 CIMA_BASE        = "https://cima.aemps.es/cima/rest"
@@ -4233,7 +4233,7 @@ def get_mendeley_token() -> str:
     if _mendeley_token["token"] and time.time() < _mendeley_token["expires"]:
         return _mendeley_token["token"]
     cid     = API_KEYS.get("mendeley_client_id", "22806")
-    csecret = API_KEYS.get("mendeley_client_secret", "EKVfeglUMOlhwX8H")
+    csecret = API_KEYS.get("mendeley_client_secret", "")
     creds   = base64.b64encode(f"{cid}:{csecret}".encode()).decode()
     r = http.post("https://api.mendeley.com/oauth/token",
                   headers={"Authorization": f"Basic {creds}",

@@ -29,3 +29,4 @@ lxml>=5.1.0
 # ── Optional — Vector store ───────────────────────────────────────────────────
 # qdrant-client>=1.8.0
 # sentence-transformers>=2.6.0
+python-dotenv
