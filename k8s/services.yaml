@@ -1,0 +1,65 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# NEXTIUM SWORD — Kubernetes Services
+# ══════════════════════════════════════════════════════════════════════════════
+
+---
+# PubMed RAG Connector — accessible desde la red local
+apiVersion: v1
+kind: Service
+metadata:
+  name: pubmed-server
+  namespace: nextium
+spec:
+  selector:
+    app: pubmed-server
+  type: NodePort
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+    nodePort: 30000    # → http://192.168.1.9:30000
+
+---
+# BFT Orchestrator — acceso interno cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: bft-orchestrator
+  namespace: nextium
+spec:
+  selector:
+    app: bft-orchestrator
+  type: NodePort
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    nodePort: 30080    # → http://192.168.1.9:30080
+
+---
+# Ollama GPU Node 1 — ExternalName service
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-primary
+  namespace: nextium
+spec:
+  type: ExternalName
+  externalName: "192.168.1.13"
+  ports:
+  - port: 11434
+    targetPort: 11434
+
+---
+# Ollama GPU Node 2 — ExternalName service (judge)
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-judge
+  namespace: nextium
+spec:
+  type: ExternalName
+  externalName: "192.168.1.14"
+  ports:
+  - port: 11434
+    targetPort: 11434

@@ -1,0 +1,156 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# NEXTIUM SWORD — Kubernetes Deployments
+# Apply: kubectl apply -f k8s/deployments.yaml -n nextium
+# ══════════════════════════════════════════════════════════════════════════════
+
+---
+# ── PubMed RAG Connector ──────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pubmed-server
+  namespace: nextium
+  labels:
+    app: pubmed-server
+    component: rag-connector
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pubmed-server
+  template:
+    metadata:
+      labels:
+        app: pubmed-server
+    spec:
+      containers:
+      - name: pubmed-server
+        image: python:3.11-slim
+        command: ["python3", "/app/pubmed_server.py"]
+        ports:
+        - containerPort: 8000
+        env:
+        - name: OLLAMA_URL
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: ollama-url
+        - name: NCBI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: ncbi-api-key
+        - name: ELSEVIER_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: elsevier-api-key
+        - name: CORE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: core-api-key
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        volumeMounts:
+        - name: app-code
+          mountPath: /app
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+      volumes:
+      - name: app-code
+        configMap:
+          name: sword-code
+
+---
+# ── BFT Ensemble Orchestrator ─────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bft-orchestrator
+  namespace: nextium
+  labels:
+    app: bft-orchestrator
+    component: ensemble
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bft-orchestrator
+  template:
+    metadata:
+      labels:
+        app: bft-orchestrator
+    spec:
+      containers:
+      - name: bft-orchestrator
+        image: python:3.11-slim
+        command: ["python3", "/app/nextium_bft.py", "--server"]
+        ports:
+        - containerPort: 8080
+        env:
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: openai-api-key
+        - name: ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: anthropic-api-key
+        - name: GOOGLE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: google-api-key
+        - name: GROK_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: grok-api-key
+        - name: OLLAMA_URL
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: ollama-judge-url
+        - name: ISBE_RPC_URL
+          valueFrom:
+            secretKeyRef:
+              name: nextium-secrets
+              key: isbe-rpc-url
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        volumeMounts:
+        - name: app-code
+          mountPath: /app
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 30
+      volumes:
+      - name: app-code
+        configMap:
+          name: sword-code

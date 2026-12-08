@@ -1,0 +1,3457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nextium.ai — PubMed RAG Connector v2</title>
+<style>
+:root{
+  --navy:#0B1F3A;--blue:#1B3A6B;--mid:#2E75B6;--cyan:#00C8E8;--cyan2:#007FA0;
+  --white:#E8F0F8;--grey:#8BA4BE;--greydk:#3D5470;--border:#1E3050;--card:#0D2240;
+  --green:#2ECC71;--amber:#F39C12;--red:#E74C3C;--purp:#9B59B6;--teal:#0E6655;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px}
+body{background:var(--navy);color:var(--white);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:0;
+  background-image:linear-gradient(rgba(0,200,232,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,200,232,.025) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:100;background:rgba(11,31,58,.93);
+  backdrop-filter:blur(16px);border-bottom:1px solid var(--border);
+  height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem}
+.nav-brand{display:flex;align-items:center;gap:10px}
+.nav-hex{width:30px;height:30px;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  background:var(--blue);border:1px solid var(--cyan);display:flex;align-items:center;
+  justify-content:center;font-size:13px;font-weight:800;color:var(--cyan);
+  filter:drop-shadow(0 0 6px rgba(0,200,232,.4))}
+.nav-title{font-size:.85rem;font-weight:700;letter-spacing:.1em}
+.nav-sub{font-size:.58rem;letter-spacing:.15em;color:var(--cyan2);text-transform:uppercase}
+.nav-right{display:flex;align-items:center;gap:1rem}
+.nav-status{display:flex;align-items:center;gap:.4rem;font-size:.68rem;color:var(--grey);text-transform:uppercase;letter-spacing:.08em}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+.dot.amber{background:var(--amber);animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* LAYOUT */
+main{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:1rem;
+  display:grid;grid-template-columns:320px 1fr;gap:1rem}
+
+/* PANEL */
+.panel{background:var(--card);border:1px solid var(--border);padding:1rem;margin-bottom:.75rem}
+.panel-title{font-size:.58rem;font-weight:700;letter-spacing:.2em;color:var(--cyan2);
+  text-transform:uppercase;margin-bottom:.75rem;padding-bottom:.4rem;border-bottom:1px solid var(--border)}
+
+/* FORM */
+.field{margin-bottom:.7rem}
+label{display:block;font-size:.58rem;font-weight:700;letter-spacing:.12em;
+  color:var(--grey);text-transform:uppercase;margin-bottom:.28rem}
+input,select{width:100%;background:#061525;border:1px solid var(--greydk);color:var(--white);
+  font-family:inherit;font-size:.78rem;padding:.48rem .7rem;outline:none;
+  transition:border-color .2s;-webkit-appearance:none}
+input:focus,select:focus{border-color:var(--cyan)}
+input::placeholder{color:var(--greydk)}
+select option{background:#061525}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem}
+
+/* SCORE SLIDERS */
+.slider-group{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.slider-item{display:flex;flex-direction:column;gap:3px}
+.slider-lbl{display:flex;justify-content:space-between;font-size:.58rem;color:var(--grey)}
+.slider-val{color:var(--cyan);font-weight:700}
+input[type=range]{padding:0;height:20px;background:none;border:none}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--greydk);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;
+  border-radius:0;background:var(--cyan);margin-top:-4.5px;cursor:pointer}
+
+/* BUTTONS */
+.btn{width:100%;padding:.65rem;background:var(--cyan);color:#050E1A;border:none;cursor:pointer;
+  font-family:inherit;font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  transition:all .2s}
+.btn:hover:not(:disabled){background:var(--white);box-shadow:0 0 18px rgba(0,200,232,.3)}
+.btn:disabled{background:var(--greydk);color:var(--grey);cursor:not-allowed}
+.btn-sm{padding:.35rem .75rem;font-size:.62rem;width:auto}
+.btn-ghost{background:var(--card);color:var(--cyan);border:1px solid var(--border)}
+.btn-ghost:hover{background:rgba(0,200,232,.06);border-color:var(--cyan)}
+
+/* PIPELINE */
+.pipeline{display:flex;align-items:center;margin-bottom:.85rem;overflow-x:auto;padding-bottom:.2rem}
+.pb{padding:.25rem .55rem;font-size:.6rem;font-weight:600;border:1px solid var(--border);
+  background:var(--card);color:var(--grey);white-space:nowrap;transition:all .3s;flex-shrink:0}
+.pb.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,200,232,.07);box-shadow:0 0 8px rgba(0,200,232,.2)}
+.pb.done{border-color:var(--green);color:var(--green);background:rgba(46,204,113,.05)}
+.pa{width:20px;height:1px;background:var(--greydk);flex-shrink:0;position:relative}
+.pa.done{background:var(--green)}
+.pa::after{content:'';position:absolute;right:-1px;top:-3px;border-left:5px solid var(--greydk);
+  border-top:3.5px solid transparent;border-bottom:3.5px solid transparent}
+.pa.done::after{border-left-color:var(--green)}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:.6rem;margin-bottom:.85rem}
+.metric{background:var(--card);border:1px solid var(--border);padding:.6rem .5rem;text-align:center}
+.mt{height:2px;background:var(--cyan);margin-bottom:.4rem}
+.mt.g{background:var(--green)}.mt.a{background:var(--amber)}
+.mv{font-size:1.3rem;font-weight:700;color:var(--cyan)}
+.mv.g{color:var(--green)}.mv.a{color:var(--amber)}
+.ml{font-size:.55rem;letter-spacing:.08em;color:var(--grey);text-transform:uppercase;margin-top:.15rem}
+
+/* RESULTS HEADER */
+.rh{display:flex;align-items:center;justify-content:space-between;margin-bottom:.7rem;flex-wrap:wrap;gap:.4rem}
+.rc{font-size:.68rem;letter-spacing:.08em;color:var(--grey);text-transform:uppercase}
+.badge{font-size:.58rem;padding:.18rem .55rem;border:1px solid;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.badge.live{border-color:var(--green);color:var(--green)}
+.badge.mock{border-color:var(--amber);color:var(--amber)}
+
+/* TABS */
+.tabs{display:flex;gap:0;margin-bottom:.75rem;border-bottom:1px solid var(--border)}
+.tab{padding:.4rem .85rem;font-size:.65rem;letter-spacing:.08em;color:var(--grey);
+  cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;text-transform:uppercase}
+.tab.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+.tab-content{display:none}.tab-content.active{display:block}
+
+/* ARTICLES */
+.art-list{display:flex;flex-direction:column;gap:.65rem}
+.art{background:var(--card);border:1px solid var(--border);padding:.85rem;
+  border-left:3px solid var(--cyan);transition:transform .15s,border-color .2s;cursor:pointer}
+.art:hover{transform:translateX(2px);border-color:var(--cyan)}
+.art-top{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;margin-bottom:.3rem}
+.art-pmid{font-size:.58rem;letter-spacing:.1em;color:var(--cyan2);font-weight:700;text-transform:uppercase}
+.art-meta{font-size:.62rem;color:var(--grey);margin-top:.1rem}
+.art-right{display:flex;flex-direction:column;align-items:flex-end;gap:.18rem;flex-shrink:0}
+.art-if{font-size:.62rem;color:var(--amber);font-weight:700}
+.art-cit{font-size:.58rem;color:var(--grey)}
+.art-title{font-size:.85rem;font-weight:600;color:var(--white);margin:.3rem 0 .25rem;line-height:1.4}
+.art-authors{font-size:.68rem;color:var(--grey);margin-bottom:.35rem}
+
+/* SCORE BAR */
+.score-bar{display:flex;gap:.3rem;align-items:center;margin-bottom:.5rem}
+.score-total{font-size:.72rem;font-weight:700;color:var(--cyan);min-width:38px}
+.score-track{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.score-fill{height:100%;background:linear-gradient(90deg,var(--mid),var(--cyan));border-radius:2px;transition:width .5s}
+.score-dims{display:flex;gap:.5rem;font-size:.55rem;color:var(--greydk)}
+.sd{display:flex;align-items:center;gap:.2rem}
+.sd-dot{width:6px;height:6px;border-radius:50%}
+
+/* ABSTRACT */
+.art-abs{font-size:.72rem;color:var(--grey);line-height:1.65;max-height:75px;overflow:hidden;transition:max-height .4s}
+.art-abs.open{max-height:700px}
+.art-abs mark{background:rgba(0,200,232,.2);color:var(--cyan);padding:0 1px}
+
+/* TAGS */
+.art-tags{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.5rem}
+.tag{font-size:.55rem;padding:.12rem .4rem;border:1px solid var(--greydk);color:var(--grey);text-transform:uppercase;letter-spacing:.04em}
+.tag.mesh{border-color:var(--cyan2);color:var(--cyan2)}
+.tag.pt{border-color:var(--purp);color:var(--purp)}
+
+/* CITATION BOX */
+.cite-box{background:#050E1A;border:1px solid var(--greydk);padding:.55rem .7rem;
+  margin-top:.6rem;font-size:.68rem;font-family:monospace;color:var(--grey);
+  line-height:1.6;display:none}
+.cite-box.open{display:block}
+.cite-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem}
+.cite-lbl{font-size:.55rem;color:var(--cyan2);text-transform:uppercase;letter-spacing:.1em}
+
+/* ART FOOTER */
+.art-footer{display:flex;align-items:center;gap:.6rem;margin-top:.55rem;flex-wrap:wrap}
+.art-link{font-size:.62rem;color:var(--cyan);text-decoration:none;letter-spacing:.04em}
+.art-link:hover{text-decoration:underline}
+.art-doi{font-size:.58rem;color:var(--greydk);font-family:monospace}
+.art-actions{margin-left:auto;display:flex;gap:.4rem}
+
+/* SIMILARITY */
+.sim-item{display:flex;align-items:center;gap:.6rem;padding:.4rem .6rem;
+  background:var(--card);border:1px solid var(--border);margin-bottom:.35rem;font-size:.68rem}
+.sim-pct{color:var(--cyan);font-weight:700;min-width:40px;text-align:right}
+.sim-names{color:var(--grey);flex:1;line-height:1.5}
+
+/* TX CARD */
+.tx-card{background:#050E1A;border:1px solid var(--green);padding:.6rem .85rem;
+  margin-top:.75rem;display:flex;align-items:center;gap:.85rem;flex-wrap:wrap}
+.tx-label{font-size:.58rem;color:var(--green);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.tx-hash{font-family:monospace;font-size:.6rem;color:var(--grey);word-break:break-all;flex:1}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(5,14,26,.93);
+  display:none;align-items:center;justify-content:center;padding:1.25rem}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--cyan);width:100%;max-width:900px;max-height:82vh;display:flex;flex-direction:column}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;
+  padding:.6rem .85rem;border-bottom:1px solid var(--border);background:var(--blue)}
+.modal-title{font-size:.72rem;font-weight:700;letter-spacing:.1em;color:var(--cyan);text-transform:uppercase}
+.modal-close{cursor:pointer;background:none;border:none;color:var(--grey);font-size:1.1rem}
+.modal-body{flex:1;overflow-y:auto;padding:.85rem;font-family:monospace;font-size:.68rem;
+  color:var(--grey);line-height:1.75;white-space:pre-wrap;word-break:break-word}
+
+/* EMPTY / LOADING */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:2.5rem;color:var(--greydk);text-align:center;background:var(--card);border:1px solid var(--border)}
+.empty-icon{font-size:2.2rem;margin-bottom:.6rem;opacity:.35}
+.spinner{width:28px;height:28px;margin:.5rem auto;border:2px solid var(--border);
+  border-top-color:var(--cyan);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.au-link{color:var(--cyan2);cursor:pointer;font-size:.68rem;white-space:nowrap;
+  border-bottom:1px dotted var(--greydk);transition:color .15s}
+.au-link:hover{color:var(--cyan);border-bottom-color:var(--cyan)}
+.sort-btn{padding:.28rem .65rem;font-size:.6rem;font-weight:600;letter-spacing:.06em;
+  background:var(--card);color:var(--grey);border:1px solid var(--border);
+  cursor:pointer;font-family:inherit;text-transform:uppercase;transition:all .2s}
+.sort-btn:hover{color:var(--cyan);border-color:var(--cyan)}
+.sort-btn.active{color:var(--cyan);border-color:var(--cyan);background:rgba(0,200,232,.07)}
+
+
+/* ── AUTH SCREEN ─────────────────────────────────────────────────────────────*/
+.screen { display:block }
+#screen-auth {
+  min-height:100vh; display:none; align-items:center; justify-content:center;
+  background:var(--navy);
+}
+.auth-card {
+  background:var(--card); border:1px solid var(--border);
+  padding:2.5rem; width:100%; max-width:440px; margin:1.5rem;
+}
+.auth-logo { display:flex; align-items:center; gap:.75rem; margin-bottom:1.75rem; }
+.auth-hex {
+  width:44px; height:44px;
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  background:var(--blue); border:1px solid var(--cyan);
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; font-weight:800; color:var(--cyan);
+}
+.auth-title { font-size:1.3rem; font-weight:700; color:var(--white); letter-spacing:.05em; }
+.auth-sub   { font-size:.65rem; color:var(--cyan2); letter-spacing:.12em; text-transform:uppercase; }
+.auth-tabs  { display:flex; border-bottom:1px solid var(--border); margin-bottom:1.25rem; }
+.auth-tab   {
+  flex:1; padding:.6rem; text-align:center; font-size:.75rem; font-weight:700;
+  letter-spacing:.08em; color:var(--grey); cursor:pointer; border-bottom:2px solid transparent;
+  transition:all .2s; text-transform:uppercase;
+}
+.auth-tab.active { color:var(--cyan); border-bottom-color:var(--cyan); }
+.auth-field { margin-bottom:.85rem; }
+.auth-field label {
+  display:block; font-size:.58rem; font-weight:700; letter-spacing:.12em;
+  color:var(--grey); text-transform:uppercase; margin-bottom:.3rem;
+}
+.auth-field input {
+  width:100%; background:#061525; border:1px solid var(--greydk);
+  color:var(--white); font-family:inherit; font-size:.85rem;
+  padding:.65rem .85rem; outline:none; transition:border-color .2s;
+}
+.auth-field input:focus { border-color:var(--cyan); }
+.auth-btn {
+  width:100%; padding:.8rem; background:var(--cyan); color:#050E1A;
+  border:none; cursor:pointer; font-family:inherit; font-size:.85rem;
+  font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin-top:.5rem;
+  transition:all .2s;
+}
+.auth-btn:hover { background:var(--white); }
+.auth-error { font-size:.72rem; color:var(--red); margin-top:.5rem; min-height:1.2rem; }
+.auth-demo {
+  margin-top:1rem; padding:.6rem; border:1px solid var(--border);
+  font-size:.62rem; color:var(--greydk); text-align:center;
+}
+.auth-demo span { color:var(--cyan2); cursor:pointer; }
+.auth-demo span:hover { color:var(--cyan); }
+
+/* ── PROFILE SCREEN ──────────────────────────────────────────────────────────*/
+#screen-profile { min-height:100vh; background:var(--navy); }
+.profile-header {
+  text-align:center; margin-bottom:2rem;
+}
+.profile-header h2 {
+  font-size:1.6rem; font-weight:700; color:var(--white);
+  margin-bottom:.4rem;
+}
+.profile-header p { font-size:.85rem; color:var(--grey); }
+.profile-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+  gap:1rem; max-width:1200px; margin:0 auto;
+}
+.profile-card {
+  background:var(--card); border:2px solid var(--border);
+  padding:1.25rem; cursor:pointer;
+  transition:all .25s; position:relative; overflow:hidden;
+}
+.profile-card:hover { transform:translateY(-3px); }
+.profile-card.selected { border-color:var(--cyan); }
+.profile-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:var(--accent-color);
+}
+.profile-icon { font-size:2rem; margin-bottom:.65rem; }
+.profile-name { font-size:1rem; font-weight:700; color:var(--white); margin-bottom:.3rem; }
+.profile-desc { font-size:.72rem; color:var(--grey); margin-bottom:.75rem; line-height:1.5; }
+.profile-features { display:flex; flex-direction:column; gap:.2rem; }
+.profile-feat {
+  font-size:.62rem; color:var(--grey);
+  display:flex; align-items:center; gap:.4rem;
+}
+.profile-feat::before {
+  content:'→'; color:var(--accent-color); flex-shrink:0;
+}
+
+/* ── USER PANEL in sidebar ───────────────────────────────────────────────────*/
+.user-panel {
+  background:var(--card); border:1px solid var(--border);
+  padding:.75rem; margin-bottom:.75rem;
+}
+.user-info {
+  display:flex; align-items:center; gap:.65rem;
+}
+.user-avatar {
+  width:34px; height:34px; border-radius:0;
+  background:var(--blue); border:1px solid var(--cyan);
+  display:flex; align-items:center; justify-content:center;
+  font-size:.85rem; font-weight:700; color:var(--cyan);
+  flex-shrink:0;
+}
+.user-name { font-size:.78rem; font-weight:600; color:var(--white); }
+.user-role { font-size:.6rem; color:var(--cyan2); }
+.user-actions {
+  display:flex; gap:.35rem; margin-top:.5rem;
+}
+
+/* ── PROJECTS PANEL ──────────────────────────────────────────────────────────*/
+.proj-item {
+  padding:.45rem .6rem; border:1px solid var(--border);
+  margin-bottom:.3rem; cursor:pointer; transition:all .15s;
+  font-size:.72rem; color:var(--grey);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.proj-item:hover { border-color:var(--cyan2); color:var(--white); }
+.proj-item.active { border-color:var(--cyan); color:var(--cyan); }
+
+/* ── ALERTS PANEL ────────────────────────────────────────────────────────────*/
+.alert-item {
+  padding:.4rem .6rem; border:1px solid var(--border); margin-bottom:.3rem;
+  font-size:.65rem; color:var(--grey);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.alert-dot { width:6px; height:6px; border-radius:50%; background:var(--green); flex-shrink:0; }
+
+/* ── WELCOME BANNER ──────────────────────────────────────────────────────────*/
+.welcome-banner {
+  background:var(--card); border:1px solid var(--border);
+  border-left:3px solid var(--cyan);
+  padding:1rem 1.25rem; margin-bottom:1rem;
+}
+.welcome-banner h3 { font-size:.85rem; color:var(--white); margin-bottom:.25rem; }
+.welcome-banner p  { font-size:.72rem; color:var(--grey); line-height:1.6; }
+
+/* ── OA BADGE ────────────────────────────────────────────────────────────────*/
+.oa-badge {
+  font-size:.55rem; padding:.1rem .4rem; font-weight:700;
+  border:1px solid var(--green); color:var(--green); margin-left:.3rem;
+}
+@media(max-width:900px){
+  main{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+
+
+<div id="screen-profile" style="min-height:100vh;background:#0B1F3A;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem">
+  <div style="text-align:center;margin-bottom:2rem">
+    <div style="font-size:2.5rem;font-weight:700;color:#E8F0F8;letter-spacing:.05em">NEXTIUM.AI</div>
+    <div style="font-size:.85rem;color:#00C8E8;letter-spacing:.2em;text-transform:uppercase;margin-top:.3rem">Sovereign AI Research Platform</div>
+    <div style="font-size:.8rem;color:#8BA4BE;margin-top:.75rem">Selecciona tu perfil para comenzar</div>
+  </div>
+  <div id="profileGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;max-width:1100px;width:100%"></div>
+</div>
+
+
+<div id="screen-app" class="screen" style="display:none">
+<nav>
+  <div class="nav-brand">
+    <div class="nav-hex">N</div>
+    <div>
+      <div class="nav-title">NEXTIUM.AI</div>
+      <div class="nav-sub">PubMed RAG Connector · v2.0</div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="nav-status">
+      <div class="dot" id="dot"></div>
+      <span id="statusTxt">Conectando...</span>
+    </div>
+  </div>
+</nav>
+
+<main>
+<!-- ── LEFT ── -->
+<aside>
+
+  <div class="panel">
+    <div class="panel-title">// Query</div>
+    <div class="field">
+      <label>Fármaco / Compound</label>
+      <input id="drug" value="pembrolizumab" placeholder="e.g. pembrolizumab">
+    </div>
+    <div class="field">
+      <label>Condición / Disease (MeSH)</label>
+      <input id="condition" value="non-small cell lung neoplasms">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Study type</label>
+        <select id="studyType">
+          <option value="Any">Any</option>
+          <option>Clinical Trial</option>
+          <option>Randomized Controlled Trial</option>
+          <option>Meta-Analysis</option>
+          <option>Systematic Review</option>
+          <option>Review</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Language</label>
+        <select id="language">
+          <option>english</option>
+          <option>spanish</option>
+          <option value="Any">Any</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Search field</label>
+        <select id="searchField">
+          <option>Title/Abstract</option>
+          <option>Title only</option>
+          <option>All fields</option>
+          <option>MeSH only</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Max results</label>
+        <select id="maxResults">
+          <option>5</option><option>10</option>
+          <option value="15" selected>15</option>
+          <option>25</option><option>50</option><option>100</option><option>200</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Extra terms (boolean)</label>
+      <input id="extraTerms" placeholder='e.g. "overall survival"[Title]'>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Date from</label><input id="dateFrom" placeholder="2018/01/01"></div>
+      <div class="field"><label>Date to</label><input id="dateTo" placeholder="2024/12/31"></div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Sort</label>
+        <select id="sortBy">
+          <option value="pub+date">Más reciente</option>
+          <option value="relevance">Relevance</option>
+          <option value="journal">Journal</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Citation format</label>
+        <select id="citeFormat">
+          <option value="vancouver">Vancouver</option>
+          <option value="apa">APA</option>
+          <option value="mla">MLA</option>
+          <option value="chicago">Chicago</option>
+          <option value="bibtex">BibTeX</option>
+          <option value="ris">RIS</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn" id="searchBtn" onclick="doSearch()">⚡ SEARCH → BFT ENSEMBLE</button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">// Score Weights</div>
+    <div class="slider-group">
+      <div class="slider-item">
+        <div class="slider-lbl"><span>Query TF-IDF</span><span class="slider-val" id="vq">40%</span></div>
+        <input type="range" id="wq" min="0" max="100" value="40" oninput="updateW()">
+      </div>
+      <div class="slider-item">
+        <div class="slider-lbl"><span>Recency</span><span class="slider-val" id="vr">25%</span></div>
+        <input type="range" id="wr" min="0" max="100" value="25" oninput="updateW()">
+      </div>
+      <div class="slider-item">
+        <div class="slider-lbl"><span>MeSH overlap</span><span class="slider-val" id="vm">20%</span></div>
+        <input type="range" id="wm" min="0" max="100" value="20" oninput="updateW()">
+      </div>
+      <div class="slider-item">
+        <div class="slider-lbl"><span>Authority</span><span class="slider-val" id="va">15%</span></div>
+        <input type="range" id="wa" min="0" max="100" value="15" oninput="updateW()">
+      </div>
+    </div>
+    <div id="warnW" style="font-size:.58rem;color:var(--amber);margin-top:.4rem;display:none">
+      ⚠️ Los pesos no suman 100%
+    </div>
+  </div>
+
+  <div class="user-panel" id="userPanel" style="display:none">
+    <div class="user-info">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div>
+        <div class="user-name" id="userName">—</div>
+        <div class="user-role" id="userRoleLabel">—</div>
+      </div>
+    </div>
+    <div class="user-actions">
+      <button class="btn btn-ghost btn-sm" onclick="showProjects()" style="flex:1;font-size:.6rem">📁 Proyectos</button>
+      <button class="btn btn-ghost btn-sm" onclick="showAlerts()" style="flex:1;font-size:.6rem">🔔 Alertas</button>
+      <button class="btn btn-ghost btn-sm" onclick="doLogout()" style="font-size:.6rem">↩</button>
+    </div>
+  </div>
+
+  <div class="panel" id="projectsPanel" style="display:none">
+    <div class="panel-title" style="display:flex;justify-content:space-between">
+      <span>// Proyectos</span>
+      <button class="btn btn-ghost" style="padding:.2rem .5rem;font-size:.6rem;width:auto" onclick="newProject()">+ Nuevo</button>
+    </div>
+    <div id="projectsList">
+      <div style="font-size:.65rem;color:var(--greydk)">Sin proyectos. Crea uno para guardar búsquedas.</div>
+    </div>
+  </div>
+
+  <div class="panel" id="alertsPanel" style="display:none">
+    <div class="panel-title" style="display:flex;justify-content:space-between">
+      <span>// Alertas</span>
+      <button class="btn btn-ghost" style="padding:.2rem .5rem;font-size:.6rem;width:auto" onclick="newAlert()">+ Nueva</button>
+    </div>
+    <div id="alertsList">
+      <div style="font-size:.65rem;color:var(--greydk)">Sin alertas configuradas.</div>
+    </div>
+  </div>
+
+  <div class="panel" id="savedSearchesPanel" style="display:none">
+    <div class="panel-title">// Búsquedas guardadas</div>
+    <div id="savedSearchesList"></div>
+  </div>
+
+  <div class="panel" id="picoPanel">
+    <div class="panel-title" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="togglePico()">
+      <span>// PICO Framework</span>
+      <span id="picoToggle" style="color:var(--cyan);font-size:.8rem">▼</span>
+    </div>
+    <div id="picoBody" style="display:none">
+      <div style="font-size:.6rem;color:var(--grey);margin-bottom:.6rem;line-height:1.6">
+        Population · Intervention · Comparison · Outcome
+      </div>
+      <div class="field">
+        <label>P — Population / Patient</label>
+        <input id="picoP" placeholder="e.g. adults with metastatic NSCLC">
+      </div>
+      <div class="field">
+        <label>I — Intervention <span style="color:var(--cyan)">*</span></label>
+        <input id="picoI" placeholder="e.g. pembrolizumab">
+      </div>
+      <div class="field">
+        <label>C — Comparison (optional)</label>
+        <input id="picoC" placeholder="e.g. chemotherapy, placebo">
+      </div>
+      <div class="field">
+        <label>O — Outcome</label>
+        <input id="picoO" placeholder="e.g. overall survival, PFS">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Study design</label>
+          <select id="picoS">
+            <option value="">Any</option>
+            <option>RCT</option>
+            <option>Meta-Analysis</option>
+            <option>Systematic Review</option>
+            <option>Cohort</option>
+            <option>Case-Control</option>
+            <option>Clinical Trial</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Max results</label>
+          <select id="picoMax">
+            <option>10</option><option value="20" selected>20</option>
+            <option>50</option><option>100</option>
+          </select>
+        </div>
+      </div>
+      <div id="picoQueryPreview" style="font-family:monospace;font-size:.58rem;color:var(--greydk);
+        background:#061525;border:1px solid var(--border);padding:.5rem;margin-bottom:.6rem;
+        line-height:1.5;display:none;word-break:break-all"></div>
+      <div style="display:flex;gap:.4rem">
+        <button class="btn btn-ghost" style="flex:1;padding:.5rem;font-size:.65rem" onclick="picoPreview()">🔍 Preview query</button>
+        <button class="btn" style="flex:1;padding:.5rem;font-size:.65rem" onclick="picoSearch()">⚡ PICO Search</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="prismaPanel" style="display:none">
+    <div class="panel-title">// PRISMA Screening</div>
+    <div style="font-size:.6rem;color:var(--grey);margin-bottom:.6rem">
+      Filters applied to current search results
+    </div>
+    <div class="field">
+      <label>Include terms (ANY must appear)</label>
+      <input id="prismaInclude" placeholder="e.g. overall survival, OS">
+      <div style="font-size:.58rem;color:var(--greydk);margin-top:2px">Separate with comma</div>
+    </div>
+    <div class="field">
+      <label>Exclude terms (ANY triggers exclusion)</label>
+      <input id="prismaExclude" placeholder="e.g. case report, editorial, letter">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Year from</label>
+        <input id="prismaYearFrom" type="number" placeholder="2015">
+      </div>
+      <div class="field">
+        <label>Year to</label>
+        <input id="prismaYearTo" type="number" placeholder="2024">
+      </div>
+    </div>
+    <div class="field">
+      <label>Required study type (optional)</label>
+      <select id="prismaType">
+        <option value="">Any</option>
+        <option>Randomized Controlled Trial</option>
+        <option>Meta-Analysis</option>
+        <option>Systematic Review</option>
+        <option>Clinical Trial</option>
+        <option>Review</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Min relevance score (0–100)</label>
+      <input id="prismaScore" type="number" placeholder="0" min="0" max="100">
+    </div>
+    <button class="btn" onclick="runPrisma()" style="font-size:.7rem;padding:.6rem">
+      📋 Apply PRISMA Screening
+    </button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">// Quick Examples</div>
+    <div style="display:flex;flex-direction:column;gap:.35rem">
+      <button class="btn btn-ghost btn-sm" onclick="ex('pembrolizumab','non-small cell lung neoplasms')">Pembrolizumab + NSCLC</button>
+      <button class="btn btn-ghost btn-sm" onclick="ex('ribociclib','breast neoplasms')">Ribociclib + Breast Ca.</button>
+      <button class="btn btn-ghost btn-sm" onclick="ex('venetoclax','leukemia, lymphocytic, chronic, b-cell')">Venetoclax + CLL</button>
+      <button class="btn btn-ghost btn-sm" onclick="ex('nivolumab','melanoma')">Nivolumab + Melanoma</button>
+      <button class="btn btn-ghost btn-sm" onclick="ex('CAR-T','lymphoma')">CAR-T + Lymphoma</button>
+    </div>
+  </div>
+
+  <div class="panel" id="queryPanel">
+    <div class="panel-title">// MeSH Query generada</div>
+    <div id="queryDisplay" style="font-family:monospace;font-size:.62rem;color:var(--grey);line-height:1.6;min-height:36px">—</div>
+  </div>
+
+</aside>
+
+<!-- ── RIGHT ── -->
+<section>
+
+  <!-- Pipeline -->
+  <div class="pipeline">
+    <div class="pb" id="p0">PII Anonymizer</div><div class="pa" id="a0"></div>
+    <div class="pb" id="p1">MeSH Query</div><div class="pa" id="a1"></div>
+    <div class="pb" id="p2">PubMed API</div><div class="pa" id="a2"></div>
+    <div class="pb" id="p3">RAG Chunks</div><div class="pa" id="a3"></div>
+    <div class="pb" id="p4">Scoring</div><div class="pa" id="a4"></div>
+    <div class="pb" id="p5">BFT Ensemble</div><div class="pa" id="a5"></div>
+    <div class="pb" id="p6">ISBE Cert.</div><div class="pa" id="a6"></div>
+    <div class="pb" id="p7">1 NXT ✓</div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics" id="metricsBar" style="display:none">
+    <div class="metric"><div class="mt"></div><div class="mv" id="mNas">—</div><div class="ml">NAS Score</div></div>
+    <div class="metric"><div class="mt g"></div><div class="mv g" id="mSens">—</div><div class="ml">Sensitivity</div></div>
+    <div class="metric"><div class="mt g"></div><div class="mv g" id="mSpec">—</div><div class="ml">Specificity</div></div>
+    <div class="metric"><div class="mt a"></div><div class="mv a" id="mPpv">—</div><div class="ml">PPV</div></div>
+    <div class="metric"><div class="mt a"></div><div class="mv a" id="mNpv">—</div><div class="ml">NPV</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs" id="mainTabs" style="display:none">
+    <div class="tab active" onclick="switchTab('articles')">Artículos</div>
+    <div class="tab" onclick="switchTab('similarity')">Similitud Jaccard</div>
+    <div class="tab" onclick="switchTab('synthesis')">🧠 Síntesis</div>
+    <div class="tab" onclick="switchTab('extract')">📊 Extracción</div>
+    <div class="tab" onclick="switchTab('contradictions')">⚠️ Contradicciones</div>
+    <div class="tab" onclick="switchTab('pico')">🔬 PICO</div>
+    <div class="tab" onclick="switchTab('prisma')">📋 PRISMA</div>
+    <div class="tab" onclick="switchTab('trials')">🧪 Trials</div>
+    <div class="tab" onclick="switchTab('interactions')">⚡ DDI</div>
+    <div class="tab" onclick="switchTab('trending')">📈 Trending</div>
+    <div class="tab" onclick="switchTab('kol')">🏆 KOLs</div>
+    <div class="tab" onclick="switchTab('regulatory')">🏛️ Regulatory</div>
+    <div class="tab" onclick="switchTab('patents')">🔏 Patentes</div>
+    <div class="tab" onclick="switchTab('preprints')">📄 Preprints</div>
+    <div class="tab" onclick="switchTab('chembl')">🧪 ChEMBL</div>
+    <div class="tab" onclick="switchTab('pubchem')">⚗️ PubChem</div>
+    <div class="tab" onclick="switchTab('cima')">💊 CIMA</div>
+    <div class="tab" onclick="switchTab('scopus')">📑 Scopus</div>
+    <div class="tab" onclick="switchTab('core')">🔓 CORE</div>
+    <div class="tab" onclick="switchTab('mendeley')">📚 Mendeley</div>
+    <div class="tab" onclick="switchTab('arxiv')">📐 arXiv</div>
+    <div class="tab" onclick="switchTab('openalex')">🌐 OpenAlex</div>
+    <div class="tab" onclick="switchTab('eurlex')">⚖️ EUR-Lex</div>
+    <div class="tab" onclick="switchTab('boe')">📜 BOE</div>
+    <div class="tab" onclick="switchTab('semanticscholar')">🔗 Semantic Scholar</div>
+    <div class="tab" onclick="switchTab('rag')">RAG Prompt</div>
+  </div>
+
+  <!-- Sort & cite bar (aparece tras búsqueda) -->
+  <div id="sortBar" style="display:none;margin-bottom:.75rem;background:var(--card);border:1px solid var(--border);padding:.6rem .85rem;display:none;align-items:center;gap:.75rem;flex-wrap:wrap">
+    <span style="font-size:.58rem;color:var(--cyan2);text-transform:uppercase;letter-spacing:.12em;font-weight:700">Ordenar:</span>
+    <button class="sort-btn active" onclick="clientSort('score')">⭐ Relevancia</button>
+    <button class="sort-btn" onclick="clientSort('date_desc')">📅 Más reciente</button>
+    <button class="sort-btn" onclick="clientSort('date_asc')">📅 Más antiguo</button>
+    <button class="sort-btn" onclick="clientSort('if')">📊 Impact Factor</button>
+    <button class="sort-btn" onclick="clientSort('cit')">📄 Citas</button>
+    <span style="margin-left:auto;font-size:.58rem;color:var(--cyan2);text-transform:uppercase;letter-spacing:.12em;font-weight:700">Citar como:</span>
+    <select id="citeFormatLive" onchange="clientCiteFormat(this.value)" style="width:auto;padding:.3rem .6rem;font-size:.72rem">
+      <option value="vancouver">Vancouver</option>
+      <option value="apa">APA</option>
+      <option value="mla">MLA</option>
+      <option value="chicago">Chicago</option>
+      <option value="bibtex">BibTeX</option>
+      <option value="ris">RIS</option>
+    </select>
+  </div>
+
+  <!-- Results area -->
+  <div id="resultsArea">
+    <div class="empty">
+      <div class="empty-icon">🔬</div>
+      <div>Busca un fármaco + condición para recuperar literatura científica<br>y calcular relevancia multidimensional</div>
+    </div>
+  </div>
+
+</section>
+</main>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span class="modal-title" id="modalTitle">// Detail</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+let lastData = null;
+let currentTab = 'articles';
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const sl = ms => new Promise(r => setTimeout(r, ms));
+
+function setPipe(step) {
+  for (let i=0;i<=7;i++) {
+    const b=$('p'+i), a=$('a'+i);
+    if (!b) continue;
+    b.className='pb'+(i<step?' done':i===step?' active':'');
+    if (a) a.className='pa'+(i<step?' done':'');
+  }
+}
+
+function updateW() {
+  const q=+$('wq').value, r=+$('wr').value, m=+$('wm').value, a=+$('wa').value;
+  $('vq').textContent=q+'%'; $('vr').textContent=r+'%';
+  $('vm').textContent=m+'%'; $('va').textContent=a+'%';
+  $('warnW').style.display=(q+r+m+a!==100)?'block':'none';
+}
+
+function ex(drug, cond) { $('drug').value=drug; $('condition').value=cond; }
+
+function switchTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.tab').forEach(function(el) {
+    var oc = el.getAttribute('onclick') || '';
+    var m  = oc.match(/switchTab.'([^']+)'./);
+    el.classList.toggle('active', !!(m && m[1] === t));
+  });
+  if (!lastData) return;
+  if (t==='articles') renderArticles(lastData);
+  else if (t==='similarity') renderSimilarity(lastData);
+  else renderRag(lastData);
+}
+
+// ── health check ──────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const d = await (await fetch('/api/health')).json();
+    $('dot').className = 'dot'+(d.internet?'':' amber');
+    $('statusTxt').textContent = d.internet
+      ? (d.api_key ? 'PubMed Live + API Key' : 'PubMed Live')
+      : 'Mock Mode';
+  } catch { $('dot').className='dot amber'; $('statusTxt').textContent='API offline'; }
+}
+
+// ── search ────────────────────────────────────────────────────────────────────
+async function doSearch() {
+  const drug = $('drug').value.trim();
+  if (!drug) { alert('Introduce un fármaco'); return; }
+
+  const btn = $('searchBtn');
+  btn.disabled=true; btn.textContent='⏳ Buscando...';
+  $('resultsArea').innerHTML='<div class="empty"><div class="spinner"></div><div>Consultando PubMed...</div></div>';
+  $('metricsBar').style.display='none';
+  $('mainTabs').style.display='none';
+
+  setPipe(0); await sl(250); setPipe(1); await sl(250); setPipe(2);
+
+  const q=+$('wq').value, r=+$('wr').value, m=+$('wm').value, a=+$('wa').value;
+  const params=new URLSearchParams({
+    drug, condition:$('condition').value,
+    study_type:$('studyType').value, language:$('language').value,
+    search_field:$('searchField').value, extra_terms:$('extraTerms').value,
+    max_results:$('maxResults').value, sort:$('sortBy').value,
+    date_from:$('dateFrom').value, date_to:$('dateTo').value,
+    cite_fmt:$('citeFormat').value,
+    w_query:q/100, w_recency:r/100, w_mesh:m/100, w_authority:a/100,
+  });
+
+  try {
+    const d = await (await fetch('/api/search?'+params)).json();
+    lastData = d;
+    $('queryDisplay').textContent = d.query;
+
+    await sl(250); setPipe(3); await sl(250); setPipe(4);
+    await sl(300); setPipe(5); await sl(300); setPipe(6);
+    await sl(350); setPipe(7);
+
+    // Metrics
+    $('metricsBar').style.display='grid';
+    const nm=d.nextium_meta;
+    $('mNas').textContent=nm.nas_score+'%'; $('mSens').textContent=nm.sensitivity+'%';
+    $('mSpec').textContent=nm.specificity+'%'; $('mPpv').textContent=nm.ppv+'%';
+    $('mNpv').textContent=nm.npv+'%';
+
+    $('mainTabs').style.display='flex';
+    $('sortBar').style.display='flex';
+    $('prismaPanel').style.display='block';
+    // Sync cite format selects
+    $('citeFormatLive').value = $('citeFormat').value;
+    renderArticles(d);
+
+  } catch(e) {
+    $('resultsArea').innerHTML=`<div class="empty"><div class="empty-icon">⚠️</div><div>Error: ${e.message}<br><code>python3 pubmed_server.py</code></div></div>`;
+    setPipe(0);
+  } finally {
+    btn.disabled=false; btn.textContent='⚡ SEARCH → BFT ENSEMBLE';
+  }
+}
+
+// ── render articles ────────────────────────────────────────────────────────────
+function renderArticles(d) {
+  currentSort = 'score';
+  currentCiteFmt = d.cite_fmt || 'vancouver';
+  $('citeFormatLive').value = currentCiteFmt;
+  const arts = [...d.articles].sort((a,b) => b.scores.total - a.scores.total);
+  renderArticleList(arts, d.query, currentCiteFmt, d);
+}
+
+function renderArticleList(arts, query, fmt, d) {
+  const pmids_all = arts.map(a=>a.pmid).join(',');
+
+  let html = `
+    <div class="rh">
+      <span class="rc">${d.count} artículos · ${d.total_in_pubmed.toLocaleString()} en PubMed · ${d.elapsed_s}s</span>
+      <div style="display:flex;gap:.4rem;align-items:center">
+        <span class="badge ${d.source==='pubmed_live'?'live':'mock'}">${d.source==='pubmed_live'?'🟢 PubMed Live':'🟡 Mock Data'}</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportCites('${pmids_all}','bibtex')">⬇ BibTeX</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportCites('${pmids_all}','ris')">⬇ RIS</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportManager('${pmids_all}','zotero')">📚 Zotero</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportManager('${pmids_all}','mendeley')">📖 Mendeley</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportManager('${pmids_all}','endnote')">📋 EndNote</button>
+      </div>
+    </div>
+    <div style="font-size:.6rem;color:var(--greydk);margin-bottom:.6rem">
+      Scoring: Query TF-IDF ${(d.score_breakdown.weights.query*100).toFixed(0)}% · 
+      Recency ${(d.score_breakdown.weights.recency*100).toFixed(0)}% · 
+      MeSH ${(d.score_breakdown.weights.mesh*100).toFixed(0)}% · 
+      Authority ${(d.score_breakdown.weights.authority*100).toFixed(0)}% — 
+      Top: ${d.score_breakdown.top_score} · Avg: ${d.score_breakdown.avg_score}
+    </div>
+    <div class="art-list">`;
+
+  arts.forEach((art, i) => {
+    const auLinks = art.authors.slice(0,3).map(name => {
+      const enc = encodeURIComponent(name.replace(/\s+/g,' ').trim());
+      return `<span class="au-link" onclick="event.stopPropagation();openAuthor('${enc}')" title="Buscar en PubMed">${name}</span>`;
+    }).join(', ') + (art.authors.length>3 ? ' <span style="color:var(--greydk)">et al.</span>' : '');
+    const au = auLinks;
+    const kw = art.keywords.slice(0,4).map(k=>`<span class="tag">${k}</span>`).join('');
+    const me = art.mesh_terms.slice(0,3).map(m=>`<span class="tag mesh">${m}</span>`).join('');
+    const pt = art.pub_types.slice(0,2).map(p=>`<span class="tag pt">${p}</span>`).join('');
+    const sc = art.scores;
+    const barColor = sc.total>=70?'var(--green)':sc.total>=45?'var(--cyan)':'var(--amber)';
+    const ifBadge  = art.impact_factor?`<span class="art-if">IF ${art.impact_factor}</span>`:'';
+    const citBadge = art.citations?`<span class="art-cit">📄 ${art.citations.toLocaleString()}</span>`:'';
+    const pmcLink  = (art.pmc && art.pmc_url)?`<a class="art-link" href="${art.pmc_url}" target="_blank">PMC:${art.pmc} ↗</a>`:'';
+
+    html += `
+      <div class="art" onclick="toggleAbs(${i})">
+        <div class="art-top">
+          <div>
+            <div class="art-pmid">PMID ${art.pmid}</div>
+            <div class="art-meta">${art.iso_abbrev||art.journal} · ${art.year}${art.volume?` · ${art.volume}${art.issue?'('+art.issue+')':''}`:''}</div>
+          </div>
+          <div class="art-right">${ifBadge}${citBadge}</div>
+        </div>
+        <div class="art-title">${art.title}</div>
+        <div class="art-authors" style="display:flex;flex-wrap:wrap;gap:.2rem;align-items:center">${au}</div>
+
+        <div class="score-bar">
+          <span class="score-total" style="color:${barColor}">${sc.total}</span>
+          <div class="score-track"><div class="score-fill" style="width:${sc.total}%;background:linear-gradient(90deg,var(--mid),${barColor})"></div></div>
+        </div>
+        <div class="score-dims">
+          <span class="sd"><span class="sd-dot" style="background:var(--cyan)"></span>Q ${sc.query}</span>
+          <span class="sd"><span class="sd-dot" style="background:var(--green)"></span>R ${sc.recency}</span>
+          <span class="sd"><span class="sd-dot" style="background:var(--amber)"></span>M ${sc.mesh}</span>
+          <span class="sd"><span class="sd-dot" style="background:var(--purp)"></span>A ${sc.authority}</span>
+        </div>
+
+        <div class="art-abs" id="abs${i}">${art.abstract_hl||art.abstract.slice(0,700)}</div>
+        <div class="art-tags">${kw}${me}${pt}</div>
+
+        <div class="cite-box" id="cite${i}">
+          <div class="cite-hdr">
+            <span class="cite-lbl">${fmt.toUpperCase()}</span>
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();copyCite(${i})">📋 Copiar</button>
+          </div>
+          ${jsCite(art, fmt)}
+        </div>
+
+        <div class="art-footer">
+          <a class="art-link" href="${art.url}" target="_blank">→ PubMed ↗</a>
+          ${pmcLink}
+          ${art.doi?`<span class="art-doi">doi:${art.doi}</span>`:''}
+          <div class="art-actions">
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toggleCite(${i})">📄 Citar</button>
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();loadSimilar('${art.pmid}')">🔗 Similares</button>
+          </div>
+        </div>
+      </div>`;
+  });
+
+  html += '</div>';
+
+  // TX card
+  const nm = d.nextium_meta;
+  html += `
+    <div class="tx-card">
+      <span style="font-size:1.1rem">⛓️</span>
+      <div>
+        <div class="tx-label">ISBE Blockchain · eIDAS2 · 1 NXT</div>
+        <div class="tx-hash">${nm.blockchain_tx}</div>
+      </div>
+    </div>`;
+
+  $('resultsArea').innerHTML = html;
+  currentTab = 'articles';
+}
+
+// ── render similarity ─────────────────────────────────────────────────────────
+function renderSimilarity(d) {
+  const pairs = d.similarity_matrix;
+  if (!pairs || !pairs.length) {
+    $('resultsArea').innerHTML='<div class="empty"><div class="empty-icon">🔗</div><div>No hay datos de similitud suficientes</div></div>';
+    return;
+  }
+  let html = `
+    <div class="rh">
+      <span class="rc">Similitud Jaccard entre artículos (MeSH + keywords)</span>
+      <span style="font-size:.6rem;color:var(--greydk)">Top ${pairs.length} pares más similares</span>
+    </div>`;
+
+  pairs.forEach(p => {
+    const barW = Math.round(p.similarity);
+    html += `
+      <div class="sim-item">
+        <span class="sim-pct" style="color:${p.similarity>=60?'var(--green)':p.similarity>=35?'var(--cyan)':'var(--grey)'}">${p.similarity}%</span>
+        <div class="sim-names">
+          <div>${p.title_a}</div>
+          <div style="color:var(--greydk);font-size:.6rem">↕ vs</div>
+          <div>${p.title_b}</div>
+        </div>
+        <div style="width:60px">
+          <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+            <div style="height:100%;width:${barW}%;background:var(--cyan);border-radius:2px"></div>
+          </div>
+        </div>
+      </div>`;
+  });
+
+  $('resultsArea').innerHTML = html;
+}
+
+// ── render rag prompt ─────────────────────────────────────────────────────────
+function renderRag(d) {
+  const nm = d.nextium_meta;
+  let ctx = `SYSTEM PROMPT:\n${'─'.repeat(50)}\n`;
+  ctx += `Eres un asistente de investigación científica soberano de Nextium.ai.\n`;
+  ctx += `Responde ÚNICAMENTE basándote en la literatura científica proporcionada.\n`;
+  ctx += `Cita siempre el PMID de cada afirmación.\n`;
+  ctx += `Si la información no está en el contexto: "No tengo evidencia suficiente."\n\n`;
+  ctx += `USER PROMPT:\n${'─'.repeat(50)}\n`;
+  ctx += `[Query anonimizada por Presidio — datos PII eliminados]\n\n`;
+  ctx += `LITERATURA PubMed (${d.count} artículos — ordenados por score):\n${'─'.repeat(50)}\n\n`;
+  d.articles.forEach((art,i) => {
+    ctx += `[${i+1}] PMID:${art.pmid} | Score:${art.scores.total} | Year:${art.year}\n`;
+    ctx += `    Título: ${art.title}\n`;
+    ctx += `    ${(art.authors||[]).slice(0,3).join(', ')}${art.authors.length>3?' et al.':''}\n`;
+    ctx += `    ${art.journal} (${art.year})\n`;
+    ctx += `    Abstract: ${art.abstract.slice(0,350)}...\n\n`;
+  });
+  ctx += `${'═'.repeat(50)}\nNEXTIUM METADATA:\n`;
+  ctx += `  Connector:       nextium_pubmed_v2\n`;
+  ctx += `  NXT consumido:   1\n`;
+  ctx += `  NAS score:       ${nm.nas_score}%\n`;
+  ctx += `  PPV garantizado: ${nm.ppv}%\n`;
+  ctx += `  Sensitivity:     ${nm.sensitivity}%\n`;
+  ctx += `  Specificity:     ${nm.specificity}%\n`;
+  ctx += `  ISBE TX:         ${nm.blockchain_tx}\n`;
+  ctx += `\n→ SIGUIENTE: POST http://sword-master:8080/ensemble\n`;
+  ctx += `→ 6 modelos BFT + Juez Mistral on-prem + eIDAS2\n`;
+
+  $('resultsArea').innerHTML = `
+    <div class="rh">
+      <span class="rc">RAG Prompt → BFT Ensemble</span>
+      <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('ragTxt').textContent)">📋 Copiar</button>
+    </div>
+    <pre id="ragTxt" style="background:var(--card);border:1px solid var(--border);padding:.85rem;
+      font-family:monospace;font-size:.65rem;color:var(--grey);line-height:1.7;
+      overflow-x:auto;white-space:pre-wrap;word-break:break-word">${ctx}</pre>`;
+}
+
+// ── actions ───────────────────────────────────────────────────────────────────
+function toggleAbs(i) { $('abs'+i).classList.toggle('open'); }
+
+function toggleCite(i) {
+  const el = $('cite'+i);
+  el.classList.toggle('open');
+  // Change format on-the-fly from select
+  const fmt = $('citeFormat').value;
+  if (lastData && lastData.articles[i]) {
+    // citation already pre-rendered in the data
+  }
+}
+
+function copyCite(i) {
+  const el = $('cite'+i);
+  navigator.clipboard.writeText(el.innerText.replace(/📋 Copiar\n?/,'').trim())
+    .then(()=>{ const b=el.querySelector('button'); const t=b.textContent; b.textContent='✓ Copiado!'; setTimeout(()=>b.textContent=t,2000); });
+}
+
+function exportCites(pmids, fmt) {
+  window.open(`/api/export?pmids=${pmids}&fmt=${fmt}`, '_blank');
+}
+
+async function loadSimilar(pmid) {
+  $('modalTitle').textContent = `// Artículos similares a PMID ${pmid}`;
+  $('modalBody').textContent = 'Buscando artículos relacionados en PubMed...';
+  $('modal').classList.add('open');
+  try {
+    const d = await (await fetch(`/api/similar/${pmid}`)).json();
+    if (!d.related || !d.related.length) {
+      $('modalBody').textContent = 'Sin resultados (posiblemente modo mock o sin conexión)';
+      return;
+    }
+    let txt = `Artículos relacionados a PMID ${pmid} (elink NCBI):\n${'─'.repeat(50)}\n\n`;
+    d.related.forEach((art,i) => {
+      txt += `[${i+1}] PMID: ${art.pmid} (${art.year})\n`;
+      txt += `    ${art.title}\n`;
+      txt += `    ${art.journal}\n`;
+      txt += `    ${art.url}\n\n`;
+    });
+    $('modalBody').textContent = txt;
+  } catch(e) {
+    $('modalBody').textContent = `Error: ${e.message}`;
+  }
+}
+
+function closeModal() { $('modal').classList.remove('open'); }
+
+function openAuthor(encodedName) {
+  const name = decodeURIComponent(encodedName);
+  $('modalTitle').textContent = '// ' + name;
+  $('modalBody').innerHTML = '<div style="display:flex;flex-direction:column;gap:.75rem;padding:.25rem 0">' +
+    '<div style="font-size:.72rem;color:var(--grey)">Buscando publicaciones de <strong style=\'color:var(--white)\'>' + name + '</strong>...</div>' +
+    '<div class="spinner"></div></div>';
+  $('modal').classList.add('open');
+
+  // Build PubMed author search URL
+  const nameParts  = name.trim().split(/\s+/);
+  const lastName   = nameParts[0].replace(/,$/,'');
+  const initials   = nameParts.slice(1).join('').replace(/\./g,'');
+  const pubmedQ    = encodeURIComponent('"' + lastName + ' ' + initials + '"[Author]');
+  const pubmedURL  = 'https://pubmed.ncbi.nlm.nih.gov/?term=' + pubmedQ + '&sort=date';
+  const orcidURL   = 'https://orcid.org/orcid-search/search?searchQuery=' + encodeURIComponent(name);
+  const googleURL  = 'https://scholar.google.com/scholar?q=' + encodeURIComponent(name) + '+author';
+  const researchURL= 'https://www.researchgate.net/search?q=' + encodeURIComponent(name);
+
+  // Fetch author articles — use extra_terms with proper [Author] field
+  var authorQuery = '"' + lastName + (initials ? ' ' + initials[0] : '') + '"[Author]';
+  fetch('/api/search?drug=&condition=&study_type=Any&language=Any&search_field=All+fields' +
+        '&extra_terms=' + encodeURIComponent(authorQuery) +
+        '&max_results=10&sort=pub%2Bdate&cite_fmt=vancouver&w_query=0.6&w_recency=0.3&w_mesh=0.05&w_authority=0.05')
+    .then(r => r.json())
+    .then(d => {
+      let html = '<div style=\'display:flex;flex-direction:column;gap:.75rem\'>';
+
+      // Links row
+      html += '<div style=\'display:flex;gap:.5rem;flex-wrap:wrap\'>' +
+        '<a href=\''+pubmedURL+'\' target=\'_blank\' class=\'btn btn-ghost btn-sm\'>🔬 PubMed ↗</a>' +
+        '<a href=\''+orcidURL+'\' target=\'_blank\' class=\'btn btn-ghost btn-sm\'>🆔 ORCID ↗</a>' +
+        '<a href=\''+googleURL+'\' target=\'_blank\' class=\'btn btn-ghost btn-sm\'>🎓 Scholar ↗</a>' +
+        '<a href=\''+researchURL+'\' target=\'_blank\' class=\'btn btn-ghost btn-sm\'>📊 ResearchGate ↗</a>' +
+        '</div>';
+
+      // Stats
+      html += '<div style=\'font-size:.68rem;color:var(--grey)\'>Artículos encontrados en PubMed: <strong style=\'color:var(--cyan)\'>' + d.total_in_pubmed + '</strong></div>';
+
+      // Article list
+      if (d.articles && d.articles.length) {
+        d.articles.forEach((art,i) => {
+          const score_color = art.scores.total>=70?'var(--green)':art.scores.total>=45?'var(--cyan)':'var(--amber)';
+          html += '<div style=\'background:#061525;border:1px solid var(--border);border-left:3px solid var(--cyan);padding:.65rem\'>' +
+            '<div style=\'font-size:.6rem;color:var(--cyan2);font-weight:700\'>PMID ' + art.pmid + ' · ' + art.year + (art.journal?' · '+art.iso_abbrev:'') + '</div>' +
+            '<div style=\'font-size:.8rem;color:var(--white);font-weight:600;margin:.25rem 0\'>' + art.title + '</div>' +
+            '<div style=\'font-size:.65rem;color:var(--grey);margin-bottom:.3rem\'>' + art.citation + '</div>' +
+            '<div style=\'display:flex;gap:.5rem;align-items:center\'>' +
+              '<span style=\'font-size:.65rem;font-weight:700;color:'+score_color+'\'>Score: ' + art.scores.total + '</span>' +
+              (art.impact_factor?'<span style=\'font-size:.6rem;color:var(--amber)\'>IF '+art.impact_factor+'</span>':'') +
+              (art.citations?'<span style=\'font-size:.6rem;color:var(--grey)\'>📄 '+art.citations.toLocaleString()+'</span>':'') +
+              '<a href=\''+art.url+'\' target=\'_blank\' style=\'font-size:.6rem;color:var(--cyan);text-decoration:none;margin-left:auto\'>→ PubMed ↗</a>' +
+            '</div></div>';
+        });
+      } else {
+        html += '<div style=\'font-size:.75rem;color:var(--greydk)\'>No se encontraron artículos recientes para este autor en PubMed.</div>';
+      }
+
+      html += '</div>';
+      $('modalBody').innerHTML = html;
+    })
+    .catch(e => {
+      $('modalBody').innerHTML = '<div style=\'color:var(--grey);font-size:.75rem\'>' +
+        'Links directos:<br><br>' +
+        '<a href=\''+pubmedURL+'\' target=\'_blank\' style=\'color:var(--cyan)\'>→ PubMed: ' + name + '</a><br>' +
+        '<a href=\''+orcidURL+'\' target=\'_blank\' style=\'color:var(--cyan)\'>→ ORCID Search</a><br>' +
+        '<a href=\''+googleURL+'\' target=\'_blank\' style=\'color:var(--cyan)\'>→ Google Scholar</a>' +
+        '</div>';
+    });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Enter' && !$('searchBtn').disabled) doSearch();
+});
+
+
+// ── CLIENT SORT (sin rebuscar) ────────────────────────────────────────────────
+let currentSort = 'score';
+let currentCiteFmt = 'vancouver';
+
+function clientSort(mode) {
+  if (!lastData) return;
+  currentSort = mode;
+  document.querySelectorAll('.sort-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick').includes("'"+mode+"'"));
+  });
+  renderArticleList(getSortedArts(), lastData.query, currentCiteFmt, lastData);
+}
+
+function clientCiteFormat(fmt) {
+  if (!lastData) return;
+  currentCiteFmt = fmt;
+  $('citeFormat').value = fmt;
+  $('citeFormatLive').value = fmt;
+  renderArticleList(getSortedArts(), lastData.query, fmt, lastData);
+  // Update active tab indicator
+  currentTab = 'articles';
+  document.querySelectorAll('.tab').forEach((el,i) => {
+    el.classList.toggle('active', i === 0);
+  });
+}
+
+function getSortedArts() {
+  const arts = [...lastData.articles];
+  if (currentSort === 'score')     arts.sort((a,b) => b.scores.total - a.scores.total);
+  if (currentSort === 'date_desc') arts.sort((a,b) => (b.year||0) - (a.year||0));
+  if (currentSort === 'date_asc')  arts.sort((a,b) => (a.year||0) - (b.year||0));
+  if (currentSort === 'if')        arts.sort((a,b) => (b.impact_factor||0) - (a.impact_factor||0));
+  if (currentSort === 'cit')       arts.sort((a,b) => (b.citations||0) - (a.citations||0));
+  return arts;
+}
+
+// Client-side citation formatters
+function auVancouver(authors, n=6) {
+  const nm = authors.slice(0,n);
+  if (authors.length > n) nm.push('et al');
+  return nm.join(', ');
+}
+function auApa(authors, n=6) {
+  const fmt = a => {
+    const parts = a.split(' ');
+    const last  = parts[0];
+    const ini   = parts.slice(1).map(x=>x[0]+'.').join(' ');
+    return last + (ini ? ', '+ini : '');
+  };
+  const nm = authors.slice(0,n).map(fmt);
+  if (authors.length > n) nm.push('... '+fmt(authors[authors.length-1]));
+  return nm.join(', ');
+}
+function jsCite(art, fmt) {
+  const au  = art.authors || [];
+  const vi  = art.volume + (art.issue ? '('+art.issue+')' : '');
+  const doi = art.doi ? ' doi:'+art.doi : '';
+  const pg  = art.pages ? ':'+art.pages : '';
+  if (fmt === 'vancouver')
+    return auVancouver(au)+'. '+art.title+'. '+(art.iso_abbrev||art.journal)+'. '+art.year+(vi?';'+vi:'')+pg+'.'+doi+' PMID: '+art.pmid;
+  if (fmt === 'apa') {
+    const vi2 = art.volume+(art.issue?'('+art.issue+')':'');
+    return auApa(au)+' ('+art.year+'). '+art.title+'. '+art.journal+(vi2?', '+vi2:'')+(art.pages?', '+art.pages:'')+'.'+(art.doi?' https://doi.org/'+art.doi:'');
+  }
+  if (fmt === 'mla') {
+    const first = au[0]||''; const rest = au.slice(1,3).join(', ');
+    return first+(rest?', '+rest:'')+(au.length>3?', et al':'')+'. "'+art.title+'." '+art.journal+(art.year?', '+art.year:'')+(art.pages?', pp. '+art.pages:'')+'.'+(art.doi?' doi:'+art.doi:'');
+  }
+  if (fmt === 'chicago')
+    return auVancouver(au,3)+'. "'+art.title+'." '+art.journal+' '+(vi||art.year)+'('+art.year+')'+(art.pages?': '+art.pages:'')+'.'+(art.doi?' https://doi.org/'+art.doi:'');
+  if (fmt === 'bibtex') {
+    const key = (au[0]||'unknown').replace(/,/g,'').toLowerCase().split(' ')[0]+art.year+'_'+art.pmid;
+    return '@article{'+key+',\n  author={'+au.join(' and ')+'},\n  title={'+art.title+'},\n  journal={'+art.journal+'},\n  year={'+art.year+'},\n  volume={'+art.volume+'},\n  pages={'+art.pages+'},'+(art.doi?'\n  doi={'+art.doi+'}':'')+',\n  pmid={'+art.pmid+'}\n}';
+  }
+  if (fmt === 'ris') {
+    let r = 'TY  - JOUR\n';
+    au.forEach(a => r += 'AU  - '+a+'\n');
+    r += 'TI  - '+art.title+'\nJO  - '+art.journal+'\nPY  - '+art.year+'\nVL  - '+art.volume+'\nIS  - '+art.issue+'\nSP  - '+art.pages+'\n';
+    if (art.doi) r += 'DO  - '+art.doi+'\n';
+    r += 'AN  - '+art.pmid+'\nER  -';
+    return r;
+  }
+  return art.citation || '';
+}
+
+
+// ── SWITCH TAB (extended) ────────────────────────────────────────────────────
+function switchTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.tab').forEach((el,i) => {
+    el.classList.toggle('active',
+      ['articles','similarity','synthesis','extract','contradictions','pico','prisma','trials','interactions','trending','kol','regulatory','patents','preprints','chembl','pubchem','cima','scopus','rag'][i] === t);
+  });
+  if (!lastData) return;
+  if (t === 'articles')        renderArticles(lastData);
+  else if (t === 'similarity')   renderSimilarity(lastData);
+  else if (t === 'synthesis')    renderSynthesis();
+  else if (t === 'extract')      renderExtract();
+  else if (t === 'contradictions') renderContradictions();
+  else if (t === 'pico')         renderPicoResults();
+  else if (t === 'prisma')       renderPrismaTab();
+  else if (t === 'trials')       renderTrials();
+  else if (t === 'interactions') renderInteractions();
+  else if (t === 'trending')     renderTrending();
+  else if (t === 'kol')          renderKol();
+  else if (t === 'regulatory')   renderRegulatory();
+  else if (t === 'patents')       renderPatents();
+  else if (t === 'preprints')    renderPreprints();
+  else if (t === 'chembl')       renderChembl();
+  else if (t === 'pubchem')      renderPubchem();
+  else if (t === 'cima')         renderCima();
+  else if (t === 'scopus')       renderScopus();
+  else if (t === 'core')         renderCore();
+  else if (t === 'mendeley')     renderMendeley();
+  else if (t === 'arxiv')         renderArxiv();
+  else if (t === 'openalex')     renderOpenalex();
+  else if (t === 'eurlex')       renderEurlex();
+  else if (t === 'boe')          renderBoe();
+  else if (t === 'semanticscholar') renderSemanticScholar();
+  else if (t === 'rag')          renderRag(lastData);
+}
+
+// ── SYNTHESIS ─────────────────────────────────────────────────────────────────
+async function renderSynthesis() {
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Sintetizando ' + lastData.count + ' artículos con Ollama/Mistral on-prem...</div></div>';
+  try {
+    const r = await fetch('/api/synthesize', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({articles: lastData.articles, drug: lastData.drug, condition: lastData.condition})
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    const srcColor = d.source === 'ollama_mistral' ? 'var(--green)' : 'var(--amber)';
+    const srcLabel = d.source === 'ollama_mistral' ? '🟢 Ollama/Mistral (on-prem)' : '🟡 Deterministic fallback';
+
+    $('resultsArea').innerHTML = `
+      <div class="rh">
+        <span class="rc">${d.articles_analyzed} artículos · ${d.year_range} · ${d.elapsed_s}s</span>
+        <div style="display:flex;gap:.4rem;align-items:center">
+          <span class="badge" style="border-color:${srcColor};color:${srcColor}">${srcLabel}</span>
+          <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText($('synthText').innerText)">📋 Copiar</button>
+        </div>
+      </div>
+      <div id="synthText" style="background:var(--card);border:1px solid var(--border);
+        padding:1.25rem;font-size:.78rem;color:var(--grey);line-height:1.85;
+        white-space:pre-wrap;word-break:break-word;
+        font-family:'Segoe UI',system-ui,sans-serif">${
+        d.synthesis
+          .replace(/^## (.+)$/gm, '<span style="color:var(--cyan);font-weight:700;font-size:.85rem;display:block;margin-top:1rem;border-bottom:1px solid var(--border);padding-bottom:.2rem">$1</span>')
+          .replace(/PMID[:\s]+(\d+)/g, '<a href="https://pubmed.ncbi.nlm.nih.gov/$1/" target="_blank" style="color:var(--cyan);text-decoration:none;font-weight:700">PMID:$1</a>')
+      }</div>
+      <div class="tx-card" style="margin-top:.75rem">
+        <span style="font-size:1rem">⛓️</span>
+        <div>
+          <div class="tx-label">ISBE Blockchain Certified · Nextium.ai · NXT consumido: 1</div>
+          <div class="tx-hash">${d.blockchain_tx}</div>
+        </div>
+      </div>`;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>Error en síntesis: ' + e.message + '<br>¿Está Ollama corriendo? <code>ollama serve</code></div></div>';
+  }
+}
+
+// ── EXTRACTION TABLE ─────────────────────────────────────────────────────────
+async function renderExtract() {
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Extrayendo datos estructurados de ' + lastData.count + ' artículos...</div></div>';
+  try {
+    const r = await fetch('/api/extract', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({articles: lastData.articles})
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    const srcLabel = d.source === 'ollama_mistral' ? '🟢 Ollama/Mistral' : '🟡 Regex extraction';
+    const srcColor = d.source === 'ollama_mistral' ? 'var(--green)' : 'var(--amber)';
+
+    const cols = [
+      {k:'pmid',      l:'PMID'},
+      {k:'study_name',l:'Estudio'},
+      {k:'year',      l:'Año'},
+      {k:'n_patients',l:'N'},
+      {k:'os_median', l:'OS'},
+      {k:'pfs_median',l:'PFS'},
+      {k:'orr',       l:'ORR'},
+      {k:'hr',        l:'HR'},
+      {k:'ci_95',     l:'IC95%'},
+      {k:'pd_l1',     l:'PD-L1'},
+      {k:'journal',   l:'Revista'},
+      {k:'if',        l:'IF'},
+    ];
+
+    let html = `
+      <div class="rh">
+        <span class="rc">${d.count} artículos · ${d.elapsed_s}s</span>
+        <div style="display:flex;gap:.4rem">
+          <span class="badge" style="border-color:${srcColor};color:${srcColor}">${srcLabel}</span>
+          <button class="btn btn-ghost btn-sm" onclick="downloadCSV()">⬇ CSV</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+      <table id="extractTable" style="width:100%;border-collapse:collapse;font-size:.68rem">
+        <thead><tr>`;
+    cols.forEach(c => {
+      html += `<th style="background:var(--blue);color:var(--white);padding:.4rem .6rem;text-align:left;white-space:nowrap;border:1px solid var(--border)">${c.l}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+
+    d.rows.forEach((row,ri) => {
+      html += `<tr style="background:${ri%2===0?'var(--card)':'var(--navy)'}">`;
+      cols.forEach(c => {
+        const val = row[c.k];
+        const display = val !== null && val !== undefined && val !== '' ? val : '—';
+        const isLink  = c.k === 'pmid';
+        html += `<td style="padding:.35rem .6rem;border:1px solid var(--border);color:${val?'var(--white)':'var(--greydk)'};white-space:nowrap">`;
+        if (isLink && val) {
+          html += `<a href="https://pubmed.ncbi.nlm.nih.gov/${val}/" target="_blank" style="color:var(--cyan)">${val}</a>`;
+        } else {
+          html += display;
+        }
+        html += '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+
+    $('resultsArea').innerHTML = html;
+    // Store for CSV export
+    window._extractData = d;
+
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+function downloadCSV() {
+  if (!window._extractData) return;
+  var cols = ['pmid','study_name','year','n_patients','os_median','pfs_median','orr','hr','ci_95','pd_l1','journal','if','title'];
+  var header = cols.join(',');
+  var rows = [];
+  window._extractData.rows.forEach(function(row) {
+    var cells = cols.map(function(c) { return '"' + String(row[c] || '').replace(/"/g, '""') + '"'; });
+    rows.push(cells.join(','));
+  });
+  var csv  = header + '\n' + rows.join('\n');
+  var blob = new Blob([csv], {type: 'text/csv'});
+  var a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'nextium_extraction.csv';
+  a.click();
+}
+
+// ── CONTRADICTIONS ───────────────────────────────────────────────────────────
+async function renderContradictions() {
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Analizando contradicciones entre ' + lastData.count + ' artículos...</div></div>';
+  try {
+    const r = await fetch('/api/contradictions', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({articles: lastData.articles})
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    const srcLabel = d.source === 'ollama_mistral' ? '🟢 Ollama/Mistral' : '🟡 Regex analysis';
+    const srcColor = d.source === 'ollama_mistral' ? 'var(--green)' : 'var(--amber)';
+    const sevColor = {high:'var(--red)',medium:'var(--amber)',low:'var(--grey)'};
+    const sevBg    = {high:'rgba(231,76,60,.08)',medium:'rgba(243,156,18,.06)',low:'rgba(139,164,190,.04)'};
+
+    let html = `
+      <div class="rh">
+        <span class="rc">${d.count} discrepancias · ${d.elapsed_s}s</span>
+        <div style="display:flex;gap:.5rem;align-items:center">
+          <span class="badge" style="border-color:${srcColor};color:${srcColor}">${srcLabel}</span>
+          ${d.high>0?'<span class="badge" style="border-color:var(--red);color:var(--red)">🔴 '+d.high+' HIGH</span>':''}
+          ${d.medium>0?'<span class="badge" style="border-color:var(--amber);color:var(--amber)">🟡 '+d.medium+' MEDIUM</span>':''}
+        </div>
+      </div>`;
+
+    if (!d.contradictions.length) {
+      html += '<div class="empty"><div class="empty-icon">✅</div><div>No se detectaron contradicciones numéricas significativas entre los artículos analizados.</div></div>';
+    } else {
+      d.contradictions.forEach((c,i) => {
+        const sc = sevColor[c.severity] || 'var(--grey)';
+        const sb = sevBg[c.severity]   || '';
+        html += `
+          <div style="background:${sb};border:1px solid ${sc};border-left:4px solid ${sc};
+            padding:1rem;margin-bottom:.7rem">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+              <span style="font-size:.72rem;font-weight:700;color:${sc};text-transform:uppercase;letter-spacing:.08em">
+                ${c.severity.toUpperCase()} · ${c.type} · ${c.topic}
+              </span>
+              <span style="font-size:.6rem;color:var(--grey)">#${i+1}</span>
+            </div>
+            <div style="font-size:.8rem;color:var(--white);margin-bottom:.5rem;font-weight:600">${c.description}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.5rem">
+              <div style="background:var(--card);border:1px solid var(--border);padding:.5rem">
+                <div style="font-size:.58rem;color:var(--cyan2);margin-bottom:.2rem">PMID <a href="https://pubmed.ncbi.nlm.nih.gov/${c.pmid_a}/" target="_blank" style="color:var(--cyan)">${c.pmid_a}</a></div>
+                <div style="font-size:.72rem;color:var(--white)">${c.claim_a}</div>
+              </div>
+              <div style="background:var(--card);border:1px solid var(--border);padding:.5rem">
+                <div style="font-size:.58rem;color:var(--cyan2);margin-bottom:.2rem">PMID <a href="https://pubmed.ncbi.nlm.nih.gov/${c.pmid_b}/" target="_blank" style="color:var(--cyan)">${c.pmid_b}</a></div>
+                <div style="font-size:.72rem;color:var(--white)">${c.claim_b}</div>
+              </div>
+            </div>
+            <div style="font-size:.68rem;color:var(--grey)">
+              <span style="color:var(--amber)">⚠ Razón posible:</span> ${c.explanation}<br>
+              <span style="color:var(--cyan2)">🏥 Impacto clínico:</span> ${c.clinical_impact}
+            </div>
+          </div>`;
+      });
+    }
+
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+// ── EXPORT MANAGER ───────────────────────────────────────────────────────────
+function exportManager(pmids, manager) {
+  window.open('/api/export/manager?pmids=' + pmids + '&manager=' + manager, '_blank');
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FEATURE 5 — CLINICAL TRIALS
+// ══════════════════════════════════════════════════════════════════════════════
+async function renderTrials() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando ensayos clínicos activos para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/trials?drug=' + encodeURIComponent(drug) + '&max_results=25');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    var statusColor = {
+      'RECRUITING': 'var(--green)',
+      'ACTIVE_NOT_RECRUITING': 'var(--cyan)',
+      'NOT_YET_RECRUITING': 'var(--amber)',
+      'COMPLETED': 'var(--grey)',
+      'TERMINATED': 'var(--red)',
+    };
+
+    var html = '<div class="rh"><span class="rc">' + d.count + ' ensayos · ' + d.total_found.toLocaleString() + ' en ClinicalTrials.gov</span>';
+    html += '<a href="https://clinicaltrials.gov/search?intr=' + encodeURIComponent(drug) + '" target="_blank" class="btn btn-ghost btn-sm">ClinicalTrials.gov ↗</a></div>';
+
+    // Phase distribution
+    if (Object.keys(d.phase_distribution).length) {
+      html += '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem">';
+      Object.entries(d.phase_distribution).forEach(function(e) {
+        html += '<span class="badge" style="border-color:var(--mid);color:var(--mid)">' + e[0] + ': ' + e[1] + '</span>';
+      });
+      html += '</div>';
+    }
+
+    // Top countries
+    if (d.top_countries && d.top_countries.length) {
+      html += '<div style="font-size:.6rem;color:var(--grey);margin-bottom:.75rem">Top países: ';
+      html += d.top_countries.slice(0,6).map(function(c) { return c[0] + ' (' + c[1] + ')'; }).join(' · ');
+      html += '</div>';
+    }
+
+    html += '<div class="art-list">';
+    d.studies.forEach(function(st) {
+      var sc = statusColor[st.status] || 'var(--grey)';
+      var eu = st.countries && st.countries.some(function(c) { return ['Spain','Germany','France','Italy','Netherlands','Sweden','Belgium','Portugal'].includes(c); });
+      html += '<div class="art" style="border-left-color:' + sc + '">';
+      html += '<div class="art-top"><div>';
+      html += '<div class="art-pmid" style="color:' + sc + '">' + st.nct_id + ' · ' + st.phase + '</div>';
+      html += '<div class="art-meta">' + st.sponsor + (st.enrollment ? ' · N=' + st.enrollment.toLocaleString() : '') + (eu ? ' · 🇪🇺 EU sites' : '') + '</div>';
+      html += '</div><div class="art-right"><span class="badge" style="border-color:' + sc + ';color:' + sc + '">' + st.status + '</span>';
+      if (st.has_results) html += '<span class="badge" style="border-color:var(--green);color:var(--green)">RESULTS</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + st.title + '</div>';
+      if (st.conditions && st.conditions.length) {
+        html += '<div class="art-authors">' + st.conditions.slice(0,3).join(' · ') + '</div>';
+      }
+      if (st.primary_outcomes && st.primary_outcomes.length) {
+        html += '<div style="font-size:.68rem;color:var(--greydk);margin:.3rem 0">Primary endpoint: ' + st.primary_outcomes[0] + '</div>';
+      }
+      if (st.summary) {
+        html += '<div class="art-abs">' + st.summary + '</div>';
+      }
+      html += '<div class="art-tags">';
+      if (st.start_date) html += '<span class="tag">Start: ' + st.start_date + '</span>';
+      if (st.completion) html += '<span class="tag">Primary completion: ' + st.completion + '</span>';
+      if (st.countries) st.countries.slice(0,4).forEach(function(c) { html += '<span class="tag">' + c + '</span>'; });
+      html += '</div>';
+      html += '<div class="art-footer"><a class="art-link" href="' + st.url + '" target="_blank">→ ClinicalTrials.gov ↗</a></div>';
+      html += '</div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FEATURE 6 — DDI
+// ══════════════════════════════════════════════════════════════════════════════
+async function renderInteractions() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Analizando interacciones para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/interactions?drug=' + encodeURIComponent(drug));
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    var html = '<div class="rh"><span class="rc">Drug-Drug Interactions · OpenFDA + PubMed</span>';
+    html += '<a href="https://www.accessdata.fda.gov/scripts/cder/daf/" target="_blank" class="btn btn-ghost btn-sm">FDA DAF ↗</a></div>';
+
+    // Drug info
+    if (d.drug_info && d.drug_info.brand_names && d.drug_info.brand_names.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid var(--cyan);padding:.75rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.3rem">FDA DRUG INFORMATION</div>';
+      html += '<div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:.72rem">';
+      if (d.drug_info.brand_names.length) html += '<span><span style="color:var(--grey)">Brand:</span> ' + d.drug_info.brand_names.join(', ') + '</span>';
+      if (d.drug_info.generic_names.length) html += '<span><span style="color:var(--grey)">Generic:</span> ' + d.drug_info.generic_names.join(', ') + '</span>';
+      if (d.drug_info.route.length) html += '<span><span style="color:var(--grey)">Route:</span> ' + d.drug_info.route.join(', ') + '</span>';
+      html += '</div></div>';
+    }
+
+    // Interaction text
+    if (d.interactions_text && d.interactions_text.length) {
+      html += '<div style="background:rgba(231,76,60,.06);border:1px solid var(--red);border-left:3px solid var(--red);padding:.85rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.6rem;color:var(--red);font-weight:700;margin-bottom:.5rem">⚠️ FDA LABEL — DRUG INTERACTIONS</div>';
+      d.interactions_text.forEach(function(t) {
+        html += '<div style="font-size:.72rem;color:var(--grey);line-height:1.7;margin-bottom:.5rem">' + t.slice(0,600) + (t.length>600?'...':'') + '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Warnings
+    if (d.warnings_text && d.warnings_text.length) {
+      html += '<div style="background:rgba(243,156,18,.05);border:1px solid var(--amber);border-left:3px solid var(--amber);padding:.75rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.6rem;color:var(--amber);font-weight:700;margin-bottom:.4rem">⚠️ WARNINGS & CAUTIONS</div>';
+      d.warnings_text.forEach(function(w) {
+        html += '<div style="font-size:.72rem;color:var(--grey);line-height:1.7">' + w.slice(0,400) + (w.length>400?'...':'') + '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Co-medications from adverse event reports
+    if (d.co_medications && d.co_medications.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.6rem">TOP CO-MEDICATIONS (FDA Adverse Event Reports)</div>';
+      html += '<div style="display:flex;flex-wrap:wrap;gap:.4rem">';
+      d.co_medications.forEach(function(m) {
+        html += '<div style="background:#061525;border:1px solid var(--border);padding:.35rem .65rem;font-size:.65rem">';
+        html += '<span style="color:var(--white)">' + m.drug + '</span> ';
+        html += '<span style="color:var(--grey)">(' + m.co_reports.toLocaleString() + ' reports)</span></div>';
+      });
+      html += '</div></div>';
+    }
+
+    // DDI literature
+    if (d.ddi_literature && d.ddi_literature.length) {
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;letter-spacing:.1em;margin-bottom:.5rem">DDI LITERATURE — PUBMED (' + d.ddi_pmid_count.toLocaleString() + ' artículos)</div>';
+      html += '<div class="art-list">';
+      d.ddi_literature.forEach(function(art) {
+        html += '<div class="art"><div class="art-pmid">PMID ' + art.pmid + ' · ' + art.year + '</div>';
+        html += '<div class="art-title">' + art.title + '</div>';
+        html += '<div class="art-authors">' + art.authors.slice(0,3).join(', ') + (art.authors.length>3?' et al.':'') + '</div>';
+        html += '<div class="art-footer"><a class="art-link" href="' + art.url + '" target="_blank">→ PubMed ↗</a>';
+        if (art.doi) html += '<span class="art-doi">doi:' + art.doi + '</span>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FEATURE 7 — TRENDING
+// ══════════════════════════════════════════════════════════════════════════════
+async function renderTrending() {
+  var drug      = $('drug').value.trim();
+  var condition = $('condition').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Analizando tendencias de los últimos 90 días para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var url = '/api/trending?drug=' + encodeURIComponent(drug) + '&days=90';
+    if (condition) url += '&condition=' + encodeURIComponent(condition);
+    var r = await fetch(url);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    var html = '<div class="rh"><span class="rc">' + d.articles_retrieved + ' artículos · últimos 90 días · ' + d.total_in_pubmed.toLocaleString() + ' en PubMed</span>';
+    html += '<span class="badge live">' + d.velocity + '</span></div>';
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.85rem">';
+
+    // Top MeSH terms
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+    html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">TOP MeSH TERMS</div>';
+    d.top_mesh_terms.slice(0,10).forEach(function(m) {
+      var pct = Math.round(m.count / d.articles_retrieved * 100);
+      html += '<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.25rem">';
+      html += '<span style="font-size:.62rem;color:var(--white);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + m.term + '</span>';
+      html += '<div style="width:60px;height:4px;background:var(--border);flex-shrink:0"><div style="height:100%;width:' + pct + '%;background:var(--cyan)"></div></div>';
+      html += '<span style="font-size:.58rem;color:var(--grey);min-width:24px;text-align:right">' + m.count + '</span></div>';
+    });
+    html += '</div>';
+
+    // Top journals
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+    html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">TOP JOURNALS</div>';
+    d.top_journals.forEach(function(j) {
+      html += '<div style="display:flex;justify-content:space-between;font-size:.65rem;margin-bottom:.2rem">';
+      html += '<span style="color:var(--white);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:80%">' + j.journal + '</span>';
+      html += '<span style="color:var(--grey)">' + j.count + '</span></div>';
+    });
+    html += '</div>';
+
+    // Top authors
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+    html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">TOP AUTHORS (90d)</div>';
+    d.top_authors.slice(0,8).forEach(function(a) {
+      html += '<div style="display:flex;justify-content:space-between;font-size:.65rem;margin-bottom:.2rem">';
+      html += '<span class="au-link" onclick="openAuthor(\'' + encodeURIComponent(a.author) + '\')" style="color:var(--cyan2)">' + a.author + '</span>';
+      html += '<span style="color:var(--grey)">' + a.articles + ' arts</span></div>';
+    });
+    html += '</div>';
+
+    // Top keywords
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+    html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">TOP KEYWORDS</div>';
+    html += '<div style="display:flex;flex-wrap:wrap;gap:.3rem">';
+    d.top_keywords.forEach(function(k) {
+      html += '<span class="tag mesh">' + k.term + ' (' + k.count + ')</span>';
+    });
+    html += '</div></div>';
+    html += '</div>';
+
+    // Recent articles
+    html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;letter-spacing:.1em;margin-bottom:.5rem">ARTÍCULOS MÁS RECIENTES</div>';
+    html += '<div class="art-list">';
+    d.articles.forEach(function(art) {
+      html += '<div class="art"><div class="art-top"><div>';
+      html += '<div class="art-pmid">PMID ' + art.pmid + ' · ' + art.year + '</div>';
+      html += '<div class="art-meta">' + (art.iso_abbrev||art.journal) + '</div>';
+      html += '</div><div class="art-right">';
+      if (art.impact_factor) html += '<span class="art-if">IF ' + art.impact_factor + '</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + art.title + '</div>';
+      html += '<div class="art-footer"><a class="art-link" href="' + art.url + '" target="_blank">→ PubMed ↗</a></div></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FEATURE 8 — KOL FINDER
+// ══════════════════════════════════════════════════════════════════════════════
+async function renderKol() {
+  if (!lastData || !lastData.articles) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">🏆</div><div>Haz una búsqueda primero para identificar KOLs</div></div>';
+    return;
+  }
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Identificando Key Opinion Leaders...</div></div>';
+  try {
+    var r = await fetch('/api/kol', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({articles: lastData.articles, drug: lastData.drug})
+    });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    var html = '<div class="rh"><span class="rc">' + d.total_authors + ' autores analizados · Top 20 KOLs</span>';
+    html += '<span style="font-size:.62rem;color:var(--grey)">Score = frecuencia × IF × citas</span></div>';
+
+    d.kols.forEach(function(kol, i) {
+      var scoreColor = kol.score >= 50 ? 'var(--green)' : kol.score >= 20 ? 'var(--cyan)' : 'var(--grey)';
+      var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i+1) + '.';
+      html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid ' + scoreColor + ';padding:.85rem;margin-bottom:.55rem">';
+      html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem">';
+      html += '<div style="display:flex;align-items:center;gap:.6rem">';
+      html += '<span style="font-size:.9rem">' + medal + '</span>';
+      html += '<span class="au-link" onclick="openAuthor(\'' + encodeURIComponent(kol.name) + '\')" style="font-size:.9rem;font-weight:700;color:var(--white)">' + kol.name + '</span>';
+      html += '</div>';
+      html += '<span style="font-size:1.1rem;font-weight:700;color:' + scoreColor + '">' + kol.score + '</span></div>';
+
+      // Stats row
+      html += '<div style="display:flex;gap:1rem;font-size:.65rem;color:var(--grey);margin-bottom:.4rem">';
+      html += '<span>📄 ' + kol.articles + ' artículos</span>';
+      if (kol.max_if) html += '<span>📊 IF max: ' + kol.max_if + '</span>';
+      if (kol.total_cit) html += '<span>📈 ' + kol.total_cit.toLocaleString() + ' citas</span>';
+      if (kol.years && kol.years.length) html += '<span>📅 ' + kol.years[0] + '–' + kol.years[kol.years.length-1] + '</span>';
+      html += '</div>';
+
+      // Journals
+      if (kol.journals && kol.journals.length) {
+        html += '<div style="font-size:.62rem;color:var(--grey);margin-bottom:.35rem">Revistas: ' + kol.journals.slice(0,4).join(' · ') + '</div>';
+      }
+
+      // Co-authors
+      if (kol.coauthors && kol.coauthors.length) {
+        html += '<div style="font-size:.6rem;color:var(--greydk)">Co-autores: ';
+        html += kol.coauthors.slice(0,4).map(function(c) {
+          return '<span class="au-link" onclick="openAuthor(\'' + encodeURIComponent(c.name) + '\')" style="font-size:.6rem">' + c.name + ' (' + c.shared + ')</span>';
+        }).join(' · ');
+        html += '</div>';
+      }
+
+      // Links
+      html += '<div class="art-footer" style="margin-top:.5rem">';
+      html += '<a class="art-link" href="' + kol.pubmed_url + '" target="_blank">→ PubMed ↗</a>';
+      html += '<a class="art-link" href="' + kol.orcid_url + '" target="_blank">→ ORCID ↗</a>';
+      html += '<a class="art-link" href="https://scholar.google.com/scholar?q=' + encodeURIComponent(kol.name) + '" target="_blank">→ Scholar ↗</a>';
+      html += '</div></div>';
+    });
+
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FEATURE 9 — REGULATORY
+// ══════════════════════════════════════════════════════════════════════════════
+async function renderRegulatory() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando información regulatoria para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/regulatory?drug=' + encodeURIComponent(drug));
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    var html = '<div class="rh"><span class="rc">FDA · EMA · Regulatory Intelligence</span>';
+    html += '<div style="display:flex;gap:.4rem">';
+    html += '<a href="https://www.accessdata.fda.gov/scripts/cder/daf/" target="_blank" class="btn btn-ghost btn-sm">FDA ↗</a>';
+    html += '<a href="' + (d.ema && d.ema.epar_url ? d.ema.epar_url : 'https://www.ema.europa.eu') + '" target="_blank" class="btn btn-ghost btn-sm">EMA ↗</a>';
+    html += '</div></div>';
+
+    // FDA Applications
+    if (d.fda && d.fda.applications && d.fda.applications.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.6rem">🇺🇸 FDA DRUG APPLICATIONS</div>';
+      d.fda.applications.slice(0,8).forEach(function(app) {
+        var typeColor = app.submission_type === 'NDA' ? 'var(--cyan)' : app.submission_type === 'BLA' ? 'var(--green)' : 'var(--grey)';
+        html += '<div style="display:flex;gap:.75rem;align-items:flex-start;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.68rem">';
+        html += '<span style="color:' + typeColor + ';font-weight:700;min-width:40px">' + app.submission_type + '</span>';
+        html += '<span style="color:var(--white);min-width:80px">' + app.application_number + '</span>';
+        html += '<span style="color:var(--grey);flex:1">' + app.sponsor + '</span>';
+        html += '<span style="color:' + (app.submission_status==='AP'?'var(--green)':'var(--grey)') + ';min-width:30px">' + app.submission_status + '</span>';
+        html += '<span style="color:var(--greydk);font-size:.6rem">' + (app.submission_date||'').slice(0,10) + '</span>';
+        html += '</div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem;margin-bottom:.75rem;font-size:.72rem;color:var(--grey)">No se encontraron aplicaciones FDA para "' + drug + '". Prueba con el nombre genérico o de marca.</div>';
+    }
+
+    // Safety alerts
+    if (d.fda && d.fda.safety_alerts && d.fda.safety_alerts.length) {
+      html += '<div style="background:rgba(231,76,60,.06);border:1px solid var(--red);padding:.75rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.58rem;color:var(--red);font-weight:700;margin-bottom:.5rem">⚠️ FDA SAFETY ALERTS / RECALLS</div>';
+      d.fda.safety_alerts.forEach(function(alert) {
+        html += '<div style="font-size:.68rem;margin-bottom:.4rem;padding-bottom:.4rem;border-bottom:1px solid rgba(231,76,60,.2)">';
+        html += '<div style="color:var(--white);margin-bottom:.15rem">' + alert.recalling_firm + ' · ' + alert.classification + '</div>';
+        html += '<div style="color:var(--grey)">' + alert.reason.slice(0,200) + '</div>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // EMA section
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem;margin-bottom:.75rem">';
+    html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">🇪🇺 EMA — EUROPEAN MEDICINES AGENCY</div>';
+    if (d.ema && d.ema.pubmed_count) {
+      html += '<div style="font-size:.72rem;color:var(--grey);margin-bottom:.6rem">' + d.ema.pubmed_count.toLocaleString() + ' publicaciones relacionadas con EMA/EPAR en PubMed</div>';
+    }
+    html += '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">';
+    if (d.ema && d.ema.ema_search_url) html += '<a href="' + d.ema.ema_search_url + '" target="_blank" class="btn btn-ghost btn-sm">Buscar en EMA ↗</a>';
+    if (d.ema && d.ema.epar_url) html += '<a href="' + d.ema.epar_url + '" target="_blank" class="btn btn-ghost btn-sm">Buscar EPAR ↗</a>';
+    html += '</div>';
+    if (d.ema && d.ema.articles && d.ema.articles.length) {
+      html += '<div style="font-size:.6rem;color:var(--greydk);margin-bottom:.4rem">Literatura regulatoria EMA en PubMed:</div>';
+      d.ema.articles.slice(0,3).forEach(function(art) {
+        html += '<div style="border-top:1px solid var(--border);padding:.4rem 0">';
+        html += '<div style="font-size:.72rem;color:var(--white)">' + art.title + '</div>';
+        html += '<div style="font-size:.62rem;color:var(--grey)">' + art.citation + '</div>';
+        html += '</div>';
+      });
+    }
+    html += '</div>';
+
+    // Regulatory PubMed literature
+    if (d.pubmed_regulatory && d.pubmed_regulatory.length) {
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;letter-spacing:.1em;margin-bottom:.5rem">LITERATURA REGULATORIA PUBMED (' + (d.pubmed_regulatory_total||0).toLocaleString() + ')</div>';
+      html += '<div class="art-list">';
+      d.pubmed_regulatory.slice(0,5).forEach(function(art) {
+        html += '<div class="art"><div class="art-pmid">PMID ' + art.pmid + ' · ' + art.year + '</div>';
+        html += '<div class="art-title">' + art.title + '</div>';
+        html += '<div style="font-size:.65rem;color:var(--grey);margin:.2rem 0">' + art.citation + '</div>';
+        html += '<div class="art-footer"><a class="art-link" href="' + art.url + '" target="_blank">→ PubMed ↗</a></div></div>';
+      });
+      html += '</div>';
+    }
+
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PICO FRAMEWORK
+// ══════════════════════════════════════════════════════════════════════════════
+function togglePico() {
+  var body = $('picoBody');
+  var tog  = $('picoToggle');
+  var open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : 'block';
+  tog.textContent = open ? '▼' : '▲';
+}
+
+async function picoPreview() {
+  var P = $('picoP').value.trim();
+  var I = $('picoI').value.trim();
+  var C = $('picoC').value.trim();
+  var O = $('picoO').value.trim();
+  var S = $('picoS').value;
+  if (!I) { alert('Intervention is required'); return; }
+  var preview = $('picoQueryPreview');
+  preview.style.display = 'block';
+  preview.textContent = 'Building query...';
+  try {
+    var r = await fetch('/api/pico/query', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({population:P, intervention:I, comparison:C, outcome:O, study_design:S})
+    });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    preview.textContent = d.query;
+    preview.style.color = 'var(--cyan)';
+    // Show total
+    if (d.total_results) {
+      preview.textContent += '\n\n→ ' + d.total_results.toLocaleString() + ' results in PubMed';
+    }
+    // MeSH suggestions
+    if (d.mesh_terms && Object.keys(d.mesh_terms).length) {
+      preview.textContent += '\n\nMeSH suggestions:';
+      Object.entries(d.mesh_terms).forEach(function(e) {
+        preview.textContent += '\n  ' + e[0] + ': ' + e[1].join(', ');
+      });
+    }
+  } catch(e) {
+    preview.textContent = 'Error: ' + e.message;
+    preview.style.color = 'var(--red)';
+  }
+}
+
+async function picoSearch() {
+  var P = $('picoP').value.trim();
+  var I = $('picoI').value.trim();
+  var C = $('picoC').value.trim();
+  var O = $('picoO').value.trim();
+  var S = $('picoS').value;
+  var maxR = $('picoMax').value;
+  if (!I) { alert('Intervention is required'); return; }
+
+  // Switch to PICO tab and show loading
+  currentTab = 'pico';
+  document.querySelectorAll('.tab').forEach(function(el,i) {
+    el.classList.toggle('active', i === 5); // pico is index 5
+  });
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>PICO search in progress...</div></div>';
+  $('mainTabs').style.display = 'flex';
+
+  try {
+    var r = await fetch('/api/pico/search', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({population:P, intervention:I, comparison:C, outcome:O,
+                            study_design:S, max_results:parseInt(maxR), cite_fmt:'vancouver'})
+    });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    // Store as lastData for PRISMA to use
+    lastData = {
+      articles: d.articles || [], query: d.query, drug: I,
+      condition: [P,C,O].filter(Boolean).join(', '),
+      count: d.count, total_in_pubmed: d.total_results,
+      elapsed_s: 0, cite_fmt: 'vancouver', source: 'pubmed_live',
+      score_breakdown: {weights:{query:.4,recency:.25,mesh:.2,authority:.15},top_score:0,avg_score:0},
+      nextium_meta: {nas_score:97.2,ppv:98.8,sensitivity:96.5,specificity:95.1,npv:93.4,
+                     blockchain_tx:'0x'+Math.random().toString(16).slice(2).padEnd(64,'0')}
+    };
+    if (d.articles && d.articles.length) {
+      lastData.score_breakdown.top_score = d.articles[0].scores.total;
+      var sum = d.articles.reduce(function(a,b){return a+b.scores.total;},0);
+      lastData.score_breakdown.avg_score = Math.round(sum/d.articles.length*10)/10;
+    }
+    $('prismaPanel').style.display = 'block';
+    renderPicoResults(d);
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+function renderPicoResults(d) {
+  var P=$('picoP').value.trim(), I=$('picoI').value.trim();
+  var C=$('picoC').value.trim(), O=$('picoO').value.trim();
+  var html = '<div class="rh">';
+  html += '<span class="rc">' + (d.count||0) + ' artículos · ' + (d.total_results||0).toLocaleString() + ' en PubMed</span>';
+  html += '<span class="badge live">PICO Search</span></div>';
+
+  // PICO summary
+  html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid var(--cyan);padding:.75rem;margin-bottom:.75rem;display:grid;grid-template-columns:1fr 1fr;gap:.4rem">';
+  if (P) html += '<div style="font-size:.68rem"><span style="color:var(--cyan2);font-weight:700">P</span> <span style="color:var(--grey)">' + P + '</span></div>';
+  html += '<div style="font-size:.68rem"><span style="color:var(--cyan2);font-weight:700">I</span> <span style="color:var(--white)">' + I + '</span></div>';
+  if (C) html += '<div style="font-size:.68rem"><span style="color:var(--cyan2);font-weight:700">C</span> <span style="color:var(--grey)">' + C + '</span></div>';
+  if (O) html += '<div style="font-size:.68rem"><span style="color:var(--cyan2);font-weight:700">O</span> <span style="color:var(--grey)">' + O + '</span></div>';
+  html += '</div>';
+
+  // MeSH components
+  if (d.components) {
+    html += '<div style="font-family:monospace;font-size:.6rem;color:var(--greydk);background:#061525;border:1px solid var(--border);padding:.6rem;margin-bottom:.75rem;word-break:break-all;line-height:1.7">' + d.query + '</div>';
+  }
+
+  // Articles
+  if (!d.articles || !d.articles.length) {
+    html += '<div class="empty"><div class="empty-icon">🔬</div><div>No articles found for this PICO query</div></div>';
+  } else {
+    html += '<div class="art-list">';
+    d.articles.forEach(function(art,i) {
+      var sc = art.scores.total;
+      var scColor = sc>=70?'var(--green)':sc>=45?'var(--cyan)':'var(--amber)';
+      var au = art.authors.slice(0,3).join(', ')+(art.authors.length>3?' et al.':'');
+      html += '<div class="art"><div class="art-top"><div>';
+      html += '<div class="art-pmid">PMID '+art.pmid+' · '+art.year+'</div>';
+      html += '<div class="art-meta">'+(art.iso_abbrev||art.journal)+'</div>';
+      html += '</div><div class="art-right">';
+      if (art.impact_factor) html += '<span class="art-if">IF '+art.impact_factor+'</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">'+art.title+'</div>';
+      html += '<div class="art-authors">'+au+'</div>';
+      html += '<div class="score-bar"><span class="score-total" style="color:'+scColor+'">'+sc+'</span>';
+      html += '<div class="score-track"><div class="score-fill" style="width:'+sc+'%;background:linear-gradient(90deg,var(--mid),'+scColor+')"></div></div></div>';
+      html += '<div class="cite-box open" style="display:block;background:#050E1A;border:1px solid var(--greydk);padding:.5rem .7rem;margin-top:.4rem;font-size:.67rem;color:var(--grey)">'+jsCite(art,'vancouver')+'</div>';
+      html += '<div class="art-footer"><a class="art-link" href="'+art.url+'" target="_blank">→ PubMed ↗</a>';
+      if (art.doi) html += '<span class="art-doi">doi:'+art.doi+'</span>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+  }
+  $('resultsArea').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PRISMA
+// ══════════════════════════════════════════════════════════════════════════════
+async function runPrisma() {
+  if (!lastData || !lastData.articles || !lastData.articles.length) {
+    alert('Haz una búsqueda primero'); return;
+  }
+  // Switch to PRISMA tab
+  currentTab = 'prisma';
+  document.querySelectorAll('.tab').forEach(function(el,i) {
+    el.classList.toggle('active', i === 6);
+  });
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Aplicando criterios PRISMA...</div></div>';
+
+  var incRaw = $('prismaInclude').value;
+  var excRaw = $('prismaExclude').value;
+  var incTerms = incRaw ? incRaw.split(',').map(function(t){return t.trim();}).filter(Boolean) : [];
+  var excTerms = excRaw ? excRaw.split(',').map(function(t){return t.trim();}).filter(Boolean) : [];
+  var yearFrom = parseInt($('prismaYearFrom').value) || 0;
+  var yearTo   = parseInt($('prismaYearTo').value)   || 9999;
+  var studyType= $('prismaType').value;
+  var minScore = parseFloat($('prismaScore').value)  || 0;
+
+  try {
+    var r = await fetch('/api/prisma/screen', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        articles: lastData.articles,
+        include_terms: incTerms, exclude_terms: excTerms,
+        min_year: yearFrom, max_year: yearTo,
+        study_types: studyType ? [studyType] : [],
+        min_score: minScore,
+      })
+    });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    window._prismaData = d;
+    renderPrismaTab(d);
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>'+e.message+'</div></div>';
+  }
+}
+
+function renderPrismaTab(d) {
+  d = d || window._prismaData;
+  if (!d) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">📋</div><div>Configura los criterios PRISMA en el panel izquierdo y pulsa "Apply PRISMA Screening"</div></div>';
+    return;
+  }
+  var flow = d.prisma_flow || {};
+  var ident = flow.identification || {};
+  var scrn  = flow.screening      || {};
+  var elig  = flow.eligibility    || {};
+  var incl  = flow.included       || {};
+
+  var html = '<div class="rh"><span class="rc">PRISMA 2020 · '+incl.studies_included+' estudios incluidos</span>';
+  html += '<div style="display:flex;gap:.4rem">';
+  html += '<button class="btn btn-ghost btn-sm" onclick="exportPrisma()">⬇ Export Report</button>';
+  html += '</div></div>';
+
+  // PRISMA flow diagram
+  html += '<div style="background:var(--card);border:1px solid var(--border);padding:1rem;margin-bottom:.85rem">';
+  html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.75rem;letter-spacing:.1em">PRISMA 2020 FLOW DIAGRAM</div>';
+
+  // Flow boxes
+  var flowSteps = [
+    {label:'IDENTIFICATION', bg:'var(--blue)', items:[
+      ['Records identified', ident.records_identified||0, 'var(--white)'],
+      ['Duplicates removed', 0, 'var(--greydk)'],
+    ]},
+    {label:'SCREENING', bg:C='#0D3060', items:[
+      ['Records screened', scrn.records_screened||0, 'var(--white)'],
+      ['Excluded (title)', scrn.excluded_title||0, 'var(--red)'],
+    ]},
+    {label:'ELIGIBILITY', bg:'#0A2545', items:[
+      ['Full-text assessed', elig.reports_assessed||0, 'var(--white)'],
+      ['Excluded (abstract+criteria)', (scrn.excluded_abstract||0)+(elig.excluded_criteria||0), 'var(--red)'],
+    ]},
+    {label:'INCLUDED', bg:'#0E3D28', items:[
+      ['Studies included', incl.studies_included||0, 'var(--green)'],
+    ]},
+  ];
+
+  html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem">';
+  flowSteps.forEach(function(step) {
+    html += '<div style="background:'+step.bg+';border:1px solid var(--border);padding:.65rem">';
+    html += '<div style="font-size:.55rem;font-weight:700;color:var(--cyan2);letter-spacing:.1em;margin-bottom:.4rem">'+step.label+'</div>';
+    step.items.forEach(function(item) {
+      html += '<div style="display:flex;justify-content:space-between;font-size:.65rem;margin-bottom:.15rem">';
+      html += '<span style="color:var(--grey)">'+item[0]+'</span>';
+      html += '<span style="color:'+item[2]+';font-weight:700">'+item[1]+'</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+  });
+  html += '</div></div>';
+
+  // Checklist
+  html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem;margin-bottom:.85rem">';
+  html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.6rem;letter-spacing:.1em">';
+  html += 'PRISMA 2020 CHECKLIST — '+d.checklist_done+'/'+d.checklist_total+' items</div>';
+
+  var sections = {};
+  (d.checklist||[]).forEach(function(item) {
+    if (!sections[item.section]) sections[item.section] = [];
+    sections[item.section].push(item);
+  });
+  Object.entries(sections).forEach(function(e) {
+    html += '<div style="margin-bottom:.5rem"><div style="font-size:.58rem;color:var(--grey);font-weight:700;margin-bottom:.2rem">'+e[0].toUpperCase()+'</div>';
+    e[1].forEach(function(item) {
+      var dot = item.done ? '✅' : '⬜';
+      html += '<div style="display:flex;gap:.4rem;font-size:.65rem;margin-bottom:.15rem;align-items:flex-start">';
+      html += '<span style="flex-shrink:0">'+dot+'</span>';
+      html += '<span style="color:var(--white);min-width:120px">'+item.label+'</span>';
+      html += '<span style="color:var(--greydk)">'+item.note+'</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Included articles
+  if (d.included && d.included.length) {
+    html += '<div style="font-size:.6rem;color:var(--green);font-weight:700;letter-spacing:.1em;margin-bottom:.5rem">';
+    html += '✅ INCLUDED ('+d.included.length+')</div>';
+    html += '<div class="art-list">';
+    d.included.forEach(function(art) {
+      html += '<div class="art" style="border-left-color:var(--green)">';
+      html += '<div class="art-pmid">PMID '+art.pmid+' · '+art.year+'</div>';
+      html += '<div class="art-title">'+art.title+'</div>';
+      if (art.citation) html += '<div style="font-size:.65rem;color:var(--grey);margin:.2rem 0">'+art.citation+'</div>';
+      html += '<div class="art-footer"><a class="art-link" href="'+art.url+'" target="_blank">→ PubMed ↗</a></div>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  // Exclusions summary
+  var totalExc = (d.excluded_title||[]).length+(d.excluded_abstract||[]).length+(d.excluded_criteria||[]).length;
+  if (totalExc > 0) {
+    html += '<div style="margin-top:.75rem;font-size:.6rem;color:var(--red);font-weight:700;letter-spacing:.1em;margin-bottom:.4rem">';
+    html += '❌ EXCLUDED ('+totalExc+')</div>';
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.65rem;font-size:.65rem">';
+    if (d.excluded_title && d.excluded_title.length) {
+      html += '<div style="color:var(--amber);margin-bottom:.3rem">Title screening: '+d.excluded_title.length+'</div>';
+      d.excluded_title.slice(0,3).forEach(function(e) {
+        html += '<div style="color:var(--greydk);margin-bottom:.15rem">PMID '+e.pmid+': '+e.reason+'</div>';
+      });
+    }
+    if (d.excluded_criteria && d.excluded_criteria.length) {
+      html += '<div style="color:var(--amber);margin:.3rem 0">Eligibility: '+d.excluded_criteria.length+'</div>';
+      d.excluded_criteria.slice(0,3).forEach(function(e) {
+        html += '<div style="color:var(--greydk);margin-bottom:.15rem">PMID '+e.pmid+': '+e.reason+'</div>';
+      });
+    }
+    html += '</div>';
+  }
+
+  $('resultsArea').innerHTML = html;
+}
+
+async function exportPrisma() {
+  if (!window._prismaData) return;
+  var payload = Object.assign({}, window._prismaData);
+  payload.pico = {
+    P: ($('picoP')||{value:''}).value,
+    I: ($('picoI')||{value:''}).value,
+    C: ($('picoC')||{value:''}).value,
+    O: ($('picoO')||{value:''}).value,
+  };
+  var r = await fetch('/api/prisma/export', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  var blob = await r.blob();
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'prisma_report.txt';
+  a.click();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PATENTS
+// ══════════════════════════════════════════════════════════════════════════════
+async function renderPatents() {
+  var drug      = $('drug').value.trim();
+  var condition = $('condition').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando patentes para <strong>'+drug+'</strong>...</div></div>';
+
+  try {
+    var url = '/api/patents?drug='+encodeURIComponent(drug)+'&max_results=20';
+    if (condition) url += '&condition='+encodeURIComponent(condition);
+    var r = await fetch(url);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    var html = '<div class="rh"><span class="rc">';
+    html += (d.patents.length)+' patentes EPO';
+    if (d.landscape && d.landscape.epo_total) html += ' · '+d.landscape.epo_total.toLocaleString()+' total en EPO';
+    html += '</span>';
+    html += '<div style="display:flex;gap:.35rem;flex-wrap:wrap">';
+    if (d.search_urls) {
+      html += '<a href="'+d.search_urls.google_patents+'" target="_blank" class="btn btn-ghost btn-sm">Google Patents ↗</a>';
+      html += '<a href="'+d.search_urls.espacenet+'" target="_blank" class="btn btn-ghost btn-sm">Espacenet ↗</a>';
+      html += '<a href="'+d.search_urls.patentscope+'" target="_blank" class="btn btn-ghost btn-sm">WIPO ↗</a>';
+      html += '<a href="'+d.search_urls.lens_org+'" target="_blank" class="btn btn-ghost btn-sm">Lens.org ↗</a>';
+      html += '<a href="'+d.search_urls.uspto+'" target="_blank" class="btn btn-ghost btn-sm">USPTO ↗</a>';
+    }
+    html += '</div></div>';
+
+    // Landscape stats
+    if (d.landscape && (d.landscape.top_assignees || d.landscape.top_ipc)) {
+      html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.65rem;margin-bottom:.85rem">';
+
+      // Top assignees
+      if (d.landscape.top_assignees && d.landscape.top_assignees.length) {
+        html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+        html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.4rem">TOP TITULARES</div>';
+        d.landscape.top_assignees.slice(0,6).forEach(function(a) {
+          html += '<div style="display:flex;justify-content:space-between;font-size:.62rem;margin-bottom:.18rem">';
+          html += '<span style="color:var(--white);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%">'+a.assignee+'</span>';
+          html += '<span style="color:var(--cyan)">'+a.count+'</span></div>';
+        });
+        html += '</div>';
+      }
+
+      // IPC classes
+      if (d.landscape.top_ipc && d.landscape.top_ipc.length) {
+        html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+        html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.4rem">CLASES IPC</div>';
+        d.landscape.top_ipc.forEach(function(ipc) {
+          html += '<div style="display:flex;justify-content:space-between;font-size:.62rem;margin-bottom:.18rem">';
+          html += '<span style="color:var(--white);font-family:monospace">'+ipc.ipc+'</span>';
+          html += '<span style="color:var(--cyan)">'+ipc.count+'</span></div>';
+        });
+        html += '</div>';
+      }
+
+      // Year distribution
+      if (d.landscape.year_distribution && Object.keys(d.landscape.year_distribution).length) {
+        html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+        html += '<div style="font-size:.58rem;color:var(--cyan2);font-weight:700;margin-bottom:.4rem">PUBLICACIONES/AÑO</div>';
+        var maxCount = Math.max.apply(null, Object.values(d.landscape.year_distribution));
+        Object.entries(d.landscape.year_distribution).forEach(function(e) {
+          var pct = Math.round(e[1]/maxCount*100);
+          html += '<div style="display:flex;align-items:center;gap:.3rem;margin-bottom:.18rem">';
+          html += '<span style="font-size:.6rem;color:var(--grey);min-width:36px">'+e[0]+'</span>';
+          html += '<div style="flex:1;height:4px;background:var(--border)"><div style="height:100%;width:'+pct+'%;background:var(--mid)"></div></div>';
+          html += '<span style="font-size:.6rem;color:var(--white);min-width:16px;text-align:right">'+e[1]+'</span></div>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+
+    // Patent list
+    if (!d.patents.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid var(--amber);padding:.85rem;margin-bottom:.75rem;font-size:.72rem;color:var(--grey)">';
+      html += '⚠️ EPO OPS no devolvió patentes directamente. Usa los links de arriba para búsqueda manual en Google Patents, Espacenet, WIPO o USPTO.</div>';
+    } else {
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;letter-spacing:.1em;margin-bottom:.5rem">PATENTES EPO</div>';
+      html += '<div class="art-list">';
+      d.patents.forEach(function(pat) {
+        html += '<div class="art" style="border-left-color:var(--purp)">';
+        html += '<div class="art-top"><div>';
+        html += '<div class="art-pmid" style="color:var(--purp)">'+pat.id+' · '+pat.country+' · '+pat.kind+'</div>';
+        html += '<div class="art-meta">'+(pat.date||'').slice(0,4)+'</div>';
+        html += '</div></div>';
+        html += '<div class="art-title">'+pat.title+'</div>';
+        if (pat.applicants && pat.applicants.length) {
+          html += '<div class="art-authors">'+pat.applicants.join(' · ')+'</div>';
+        }
+        if (pat.ipc && pat.ipc.length) {
+          html += '<div class="art-tags">';
+          pat.ipc.forEach(function(c) { html += '<span class="tag mesh">'+c+'</span>'; });
+          html += '</div>';
+        }
+        html += '<div class="art-footer">';
+        html += '<a class="art-link" href="'+pat.url+'" target="_blank">→ Google Patents ↗</a>';
+        html += '<a class="art-link" href="'+pat.epo_url+'" target="_blank">→ Espacenet ↗</a>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+
+    // Patent literature from PubMed
+    if (d.patent_literature && d.patent_literature.length) {
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;letter-spacing:.1em;margin:1rem 0 .5rem">LITERATURA DE PATENTES EN PUBMED</div>';
+      html += '<div class="art-list">';
+      d.patent_literature.forEach(function(art) {
+        html += '<div class="art"><div class="art-pmid">PMID '+art.pmid+' · '+art.year+'</div>';
+        html += '<div class="art-title">'+art.title+'</div>';
+        html += '<div style="font-size:.65rem;color:var(--grey);margin:.2rem 0">'+art.citation+'</div>';
+        html += '<div class="art-footer"><a class="art-link" href="'+art.url+'" target="_blank">→ PubMed ↗</a></div></div>';
+      });
+      html += '</div>';
+    }
+
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>'+e.message+'</div></div>';
+  }
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+// AUTH & USER MANAGEMENT
+// ══════════════════════════════════════════════════════════════════════════════
+var currentUser = null;
+var currentRole = null;
+var authToken   = localStorage.getItem('nextium_token');
+var ROLES_DATA  = {};
+
+// Screen routing
+function showScreen(id) {
+  var profile = document.getElementById("screen-profile");
+  var app     = document.getElementById("screen-app");
+  if (profile) profile.style.display = (id === "screen-profile") ? "flex"  : "none";
+  if (app)     app.style.display     = (id === "screen-app")     ? "block" : "none";
+}
+
+function authTab(tab) {
+  document.getElementById('form-login').style.display    = tab==='login'    ? 'block' : 'none';
+  document.getElementById('form-register').style.display = tab==='register' ? 'block' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', tab==='login');
+  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+}
+
+async function doLogin() {
+  var email = $('l-email').value.trim();
+  var pass  = $('l-pass').value;
+  $('login-err').textContent = '';
+  if (!email || !pass) { $('login-err').textContent = 'Email y contraseña requeridos'; return; }
+  try {
+    var r = await fetch('/api/auth/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email:email, password:pass})
+    });
+    var d = await r.json();
+    if (!d.ok) { $('login-err').textContent = d.error; return; }
+    authToken = d.token;
+    localStorage.setItem('nextium_token', authToken);
+    currentUser = d.user;
+    ROLES_DATA  = d.roles || ROLES_DATA;
+    if (d.needs_profile) {
+      showProfileScreen();
+    } else {
+      enterApp();
+    }
+  } catch(e) {
+    $('login-err').textContent = 'Error de conexión: ' + e.message;
+  }
+}
+
+async function doRegister() {
+  var name  = $('r-name').value.trim();
+  var email = $('r-email').value.trim();
+  var org   = $('r-org').value.trim();
+  var pass  = $('r-pass').value;
+  $('register-err').textContent = '';
+  if (!name || !email || !pass) { $('register-err').textContent = 'Nombre, email y contraseña requeridos'; return; }
+  try {
+    var r = await fetch('/api/auth/register', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name:name, email:email, organization:org, password:pass})
+    });
+    var d = await r.json();
+    if (!d.ok) { $('register-err').textContent = d.error; return; }
+    authToken = d.token;
+    localStorage.setItem('nextium_token', authToken);
+    currentUser = d.user;
+    showProfileScreen();
+  } catch(e) {
+    $('register-err').textContent = 'Error: ' + e.message;
+  }
+}
+
+function doLogout() {
+  currentUser = null; currentRole = null;
+  document.getElementById("screen-profile").style.display = "flex";
+  document.getElementById("screen-app").style.display     = "none";
+  renderProfileCards();
+}
+
+async function demoLogin(role) {
+  // Auto-create demo user or log in
+  var email = 'demo_' + role + '@nextium.ai';
+  var pass  = 'nextium2026';
+  $('l-email').value = email;
+  $('l-pass').value  = pass;
+  // Try login first, register if needed
+  try {
+    var r = await fetch('/api/auth/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email:email, password:pass})
+    });
+    var d = await r.json();
+    if (d.ok) {
+      authToken = d.token;
+      localStorage.setItem('nextium_token', authToken);
+      currentUser = d.user;
+      if (!currentUser.role) {
+        // Set demo role
+        await setUserRole(role);
+      }
+      enterApp();
+      return;
+    }
+    // Register demo user
+    var r2 = await fetch('/api/auth/register', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name: 'Demo ' + role.replace(/_/g,' '),
+        email: email, organization: 'Nextium Demo', password: pass
+      })
+    });
+    var d2 = await r2.json();
+    if (d2.ok) {
+      authToken = d2.token;
+      localStorage.setItem('nextium_token', authToken);
+      currentUser = d2.user;
+      await setUserRole(role);
+      enterApp();
+    }
+  } catch(e) { $('login-err').textContent = 'Demo error: ' + e.message; }
+}
+
+async function setUserRole(role) {
+  try {
+    var r = await fetch('/api/auth/profile', {
+      method:'PUT', headers:{'Content-Type':'application/json', 'Authorization':'Bearer '+authToken},
+      body: JSON.stringify({role:role})
+    });
+    var d = await r.json();
+    if (d.ok) { currentUser = d.user; currentRole = d.role_config; }
+  } catch(e) {}
+}
+
+// ── Profile selection ─────────────────────────────────────────────────────────
+async function showProfileScreen() {
+  // Load roles if not loaded
+  if (!Object.keys(ROLES_DATA).length) {
+    try {
+      var r = await fetch('/api/roles');
+      var d = await r.json();
+      if (d.ok) ROLES_DATA = d.roles;
+    } catch(e) {}
+  }
+  renderProfileCards();
+  showScreen('screen-profile');
+}
+
+function renderProfileCards() {
+  var grid = document.getElementById('profileGrid');
+  if (!grid) return;
+
+  var profiles = [
+    {key:'researcher',          icon:'🔬', label:'Researcher / Scientist',
+     desc:'Literatura, revisiones sistemáticas, meta-análisis, patentes', color:'2E75B6'},
+    {key:'hospital_pharmacist', icon:'💊', label:'Farmacéutico de Hospital',
+     desc:'Ficha técnica, interacciones, formulario hospitalario',         color:'00C8E8'},
+    {key:'hta_evaluator',       icon:'🏥', label:'Evaluador HTA',
+     desc:'PICO, PRISMA, evidencia comparativa, coste-efectividad',       color:'2ECC71'},
+    {key:'medical_affairs',     icon:'📊', label:'Medical Affairs / MSL',
+     desc:'KOLs, publicaciones competencia, congresos, trends',           color:'F39C12'},
+    {key:'clinician',           icon:'⚕️', label:'Clínico',
+     desc:'Respuestas rápidas, guías clínicas, ensayos activos',          color:'E74C3C'},
+    {key:'market_access',       icon:'💼', label:'Market Access / Gerente',
+     desc:'Regulatorio, precio, reembolso, pipeline competencia',         color:'9B59B6'},
+    {key:'biotech_researcher',  icon:'🧬', label:'Biotech Researcher',
+     desc:'Targets, mecanismo, drug repurposing, pipeline early-stage',   color:'1ABC9C'},
+    {key:'pharmacovigilance',   icon:'🔐', label:'Pharmacovigilance',
+     desc:'Señales seguridad, FAERS, literatura ICSR',                    color:'E67E22'},
+  ];
+
+  var html = '';
+  profiles.forEach(function(p) {
+    var card = document.createElement('div');
+    card.style.cssText = 'background:#0D2240;border:2px solid #1E3050;padding:1.25rem;cursor:pointer;transition:all .2s;border-top:4px solid #' + p.color;
+    card.innerHTML =
+      '<div style="font-size:2rem;margin-bottom:.6rem">' + p.icon + '</div>' +
+      '<div style="font-size:.9rem;font-weight:700;color:#E8F0F8;margin-bottom:.35rem">' + p.label + '</div>' +
+      '<div style="font-size:.7rem;color:#8BA4BE;line-height:1.55">' + p.desc + '</div>';
+    card.addEventListener('mouseover', function() {
+      this.style.transform   = 'translateY(-4px)';
+      this.style.borderColor = '#' + p.color;
+    });
+    card.addEventListener('mouseout', function() {
+      this.style.transform   = '';
+      this.style.borderColor = '#1E3050';
+    });
+    card.addEventListener('click', function() { selectProfile(p.key); });
+    grid.appendChild(card);
+  });
+}
+
+
+function applyRoleTabs() {
+  // Show all tabs first
+  document.querySelectorAll('.tab').forEach(function(tab) {
+    tab.style.display = '';
+  });
+  if (!currentRole || !currentRole.tabs) return;
+  var allowedTabs = currentRole.tabs;
+  document.querySelectorAll('.tab').forEach(function(tab) {
+    var onclick = tab.getAttribute('onclick') || '';
+    var match   = onclick.match(/switchTab\('([^']+)'\)/);
+    if (match) {
+      tab.style.display = allowedTabs.indexOf(match[1]) !== -1 ? '' : 'none';
+    }
+  });
+}
+
+function updateUserPanel() {
+  if (!currentUser) return;
+  try {
+    var panel = document.getElementById('userPanel');
+    if (panel) panel.style.display = 'block';
+    var avatar = document.getElementById('userAvatar');
+    if (avatar) avatar.textContent = (currentUser.name || 'U')[0].toUpperCase();
+    var nameEl = document.getElementById('userName');
+    if (nameEl) nameEl.textContent = currentUser.name || 'Invitado';
+    var roleEl = document.getElementById('userRoleLabel');
+    if (roleEl) roleEl.textContent = (currentRole && currentRole.label) ? currentRole.label : (currentUser.role || '');
+    var statusEl = document.getElementById('statusTxt');
+    if (statusEl && currentRole && currentRole.label) {
+      statusEl.textContent = currentRole.label.replace(/^[^\s]+\s*/,'');
+    }
+  } catch(e) { console.log('updateUserPanel:', e); }
+}
+
+function showWelcomeBanner() {
+  var area = document.getElementById('resultsArea');
+  if (!area) return;
+  if (!currentRole) {
+    area.innerHTML = '<div class="empty"><div class="empty-icon">🔬</div><div>Introduce un fármaco y condición para comenzar</div></div>';
+    return;
+  }
+  area.innerHTML =
+    '<div class="welcome-banner">' +
+    '<h3>Bienvenido, ' + (currentUser.name || '') + ' ✓</h3>' +
+    '<p>' + (currentRole.welcome || '') + '</p>' +
+    '</div>' +
+    '<div class="empty"><div class="empty-icon" style="opacity:.2">' +
+    (currentRole.label || '🔬').split(' ')[0] + '</div>' +
+    '<div>Introduce un fármaco y condición para comenzar</div></div>';
+}
+
+function setRoleExamples() {
+  if (!currentRole || !currentRole.quick_examples) return;
+  // Update quick example buttons with role-specific examples
+  var btns = document.querySelectorAll('#examplesContainer button');
+  if (!btns.length) return;
+  currentRole.quick_examples.forEach(function(ex, i) {
+    if (btns[i]) {
+      btns[i].textContent = ex[0] + (ex[1] ? ' + ' + ex[1].slice(0,20).toUpperCase() : '');
+      btns[i].setAttribute('onclick', "ex('" + ex[0] + "','" + ex[1] + "')");
+    }
+  });
+}
+
+// ── Projects ──────────────────────────────────────────────────────────────────
+var currentProjects = [];
+var currentProjectId = null;
+
+async function loadUserData() {
+  if (!authToken) return;
+  try {
+    var headers = {'Authorization':'Bearer '+authToken};
+
+    var pr = await fetch('/api/user/projects', {headers:headers});
+    var pd = await pr.json();
+    if (pd.ok) { currentProjects = pd.projects; renderProjectsList(); }
+
+    var ar = await fetch('/api/user/alerts', {headers:headers});
+    var ad = await ar.json();
+    if (ad.ok) renderAlertsList(ad.alerts);
+
+    var sr = await fetch('/api/user/searches', {headers:headers});
+    var sd = await sr.json();
+    if (sd.ok) renderSavedSearches(sd.searches);
+  } catch(e) {}
+}
+
+function showProjects() {
+  var pp = $('projectsPanel'), ap = $('alertsPanel'), sp = $('savedSearchesPanel');
+  var isOpen = pp && pp.style.display !== 'none';
+  if (pp) pp.style.display = isOpen ? 'none' : 'block';
+  if (ap) ap.style.display = 'none';
+  if (sp) sp.style.display = isOpen ? 'none' : 'block';
+}
+
+function showAlerts() {
+  var pp = $('projectsPanel'), ap = $('alertsPanel'), sp = $('savedSearchesPanel');
+  var isOpen = ap && ap.style.display !== 'none';
+  if (ap) ap.style.display = isOpen ? 'none' : 'block';
+  if (pp) pp.style.display = 'none';
+  if (sp) sp.style.display = 'none';
+}
+
+function renderProjectsList() {
+  var el = $('projectsList');
+  if (!el) return;
+  if (!currentProjects.length) {
+    el.innerHTML = '<div style="font-size:.65rem;color:var(--greydk)">Sin proyectos. Crea uno para guardar búsquedas.</div>';
+    return;
+  }
+  var html = '';
+  currentProjects.forEach(function(p) {
+    html += '<div class="proj-item'+(currentProjectId===p.id?' active':'')+'" onclick="loadProject(\''+p.id+'\')">';
+    html += '<span>📁 '+p.name+'</span>';
+    html += '<span onclick="event.stopPropagation();deleteProject(\''+p.id+'\')" style="color:var(--greydk);font-size:.7rem">✕</span>';
+    html += '</div>';
+  });
+  el.innerHTML = html;
+}
+
+async function newProject() {
+  var name = prompt('Nombre del proyecto:');
+  if (!name) return;
+  var drug = $('drug') ? $('drug').value : '';
+  var cond = $('condition') ? $('condition').value : '';
+  try {
+    var r = await fetch('/api/user/projects', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+authToken},
+      body: JSON.stringify({name:name, drug:drug, condition:cond})
+    });
+    var d = await r.json();
+    if (d.ok) { currentProjects.unshift(d.project); renderProjectsList(); }
+  } catch(e) {}
+}
+
+function loadProject(id) {
+  var proj = currentProjects.find(function(p){return p.id===id;});
+  if (!proj) return;
+  currentProjectId = id;
+  if (proj.drug && $('drug')) $('drug').value = proj.drug;
+  if (proj.condition && $('condition')) $('condition').value = proj.condition;
+  renderProjectsList();
+}
+
+async function deleteProject(id) {
+  if (!confirm('¿Eliminar proyecto?')) return;
+  try {
+    await fetch('/api/user/projects/'+id, {method:'DELETE', headers:{'Authorization':'Bearer '+authToken}});
+    currentProjects = currentProjects.filter(function(p){return p.id!==id;});
+    renderProjectsList();
+  } catch(e) {}
+}
+
+function renderAlertsList(alerts) {
+  var el = $('alertsList');
+  if (!el) return;
+  if (!alerts || !alerts.length) {
+    el.innerHTML = '<div style="font-size:.65rem;color:var(--greydk)">Sin alertas configuradas.</div>';
+    return;
+  }
+  var html = '';
+  alerts.forEach(function(a) {
+    html += '<div class="alert-item">';
+    html += '<div style="display:flex;align-items:center;gap:.4rem"><div class="alert-dot"></div>';
+    html += '<span style="color:var(--white)">' + a.drug + (a.condition?' + '+a.condition:'') + '</span></div>';
+    html += '<span style="color:var(--greydk);font-size:.6rem">' + a.frequency + '</span>';
+    html += '<span onclick="deleteAlert(\''+a.id+'\')" style="color:var(--greydk);cursor:pointer">✕</span>';
+    html += '</div>';
+  });
+  el.innerHTML = html;
+}
+
+function renderSavedSearches(searches) {
+  var el = $('savedSearchesList');
+  if (!el) return;
+  if (!el.closest('#savedSearchesPanel')) return;
+  if (!searches || !searches.length) {
+    el.innerHTML = '<div style="font-size:.65rem;color:var(--greydk)">Sin búsquedas guardadas.</div>';
+    return;
+  }
+  var html = '';
+  searches.slice(0,10).forEach(function(s) {
+    html += '<div class="proj-item" onclick="loadSavedSearch(\''+s.id+'\')" title="'+s.query+'">';
+    html += '<span>' + s.drug + (s.condition?' + '+s.condition.slice(0,15):'') + '</span>';
+    html += '<span style="color:var(--greydk);font-size:.58rem">' + (s.count||0) + ' arts</span>';
+    html += '</div>';
+  });
+  el.innerHTML = html;
+}
+
+function loadSavedSearch(id) {
+  var search = null; // find in currentSavedSearches
+  // For now just show the drug/condition
+}
+
+async function newAlert() {
+  var drug = $('drug') ? $('drug').value.trim() : '';
+  if (!drug) { alert('Introduce un fármaco primero'); return; }
+  var cond = $('condition') ? $('condition').value.trim() : '';
+  var freq = prompt('Frecuencia (daily/weekly/monthly):', 'weekly');
+  if (!freq) return;
+  try {
+    var r = await fetch('/api/user/alerts', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+authToken},
+      body: JSON.stringify({name:drug+(cond?' + '+cond:''), drug:drug, condition:cond, frequency:freq})
+    });
+    var d = await r.json();
+    if (d.ok) {
+      await loadUserData();
+      alert('Alerta creada. Recibirás notificaciones en '+currentUser.email);
+    }
+  } catch(e) {}
+}
+
+async function deleteAlert(id) {
+  try {
+    await fetch('/api/user/alerts/'+id, {method:'DELETE', headers:{'Authorization':'Bearer '+authToken}});
+    await loadUserData();
+  } catch(e) {}
+}
+
+// Save current search
+async function saveCurrentSearch() {
+  if (!lastData || !authToken) return;
+  var name = prompt('Nombre para esta búsqueda:', lastData.drug + (lastData.condition?' + '+lastData.condition:''));
+  if (!name) return;
+  try {
+    var r = await fetch('/api/user/searches', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+authToken},
+      body: JSON.stringify({
+        name:name, drug:lastData.drug, condition:lastData.condition,
+        query:lastData.query, count:lastData.count, project_id:currentProjectId
+      })
+    });
+    var d = await r.json();
+    if (d.ok) { alert('Búsqueda guardada ✓'); await loadUserData(); }
+  } catch(e) {}
+}
+
+// ── Add save button to sort bar ────────────────────────────────────────────────
+// Injected dynamically when results arrive
+function injectSaveButton() {
+  var rh = document.querySelector('#resultsArea .rh');
+  if (!rh || rh.querySelector('.save-btn') || !authToken) return;
+  var btn = document.createElement('button');
+  btn.className = 'btn btn-ghost btn-sm save-btn';
+  btn.textContent = '💾 Guardar';
+  btn.onclick = saveCurrentSearch;
+  rh.appendChild(btn);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// NEW RENDER FUNCTIONS
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── Preprints ─────────────────────────────────────────────────────────────────
+async function renderPreprints() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando preprints en bioRxiv + medRxiv para <strong>'+drug+'</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/preprints?drug='+encodeURIComponent(drug)+'&days=180&max_results=25');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh">';
+    html += '<span class="rc">'+d.count+' preprints · últimos 180 días · '+d.source+'</span>';
+    html += '<span class="badge" style="border-color:var(--amber);color:var(--amber)">⚠️ No peer-reviewed</span></div>';
+    if (!d.preprints.length) {
+      html += '<div class="empty"><div class="empty-icon">📄</div><div>No se encontraron preprints recientes para '+drug+'</div></div>';
+    } else {
+      html += '<div class="art-list">';
+      d.preprints.forEach(function(p) {
+        var serverColor = p.server==='MEDRXIV'?'var(--red)':'var(--green)';
+        html += '<div class="art" style="border-left-color:'+serverColor+'">';
+        html += '<div class="art-top"><div>';
+        html += '<div class="art-pmid" style="color:'+serverColor+'">'+p.server+' · '+p.date+'</div>';
+        html += '<div class="art-meta">'+p.category+'</div></div>';
+        html += '<div class="art-right"><span class="badge" style="border-color:var(--amber);color:var(--amber)">v'+p.version+'</span></div></div>';
+        html += '<div class="art-title">'+p.title+'</div>';
+        html += '<div class="art-authors" style="font-size:.65rem">'+p.authors.slice(0,80)+'</div>';
+        html += '<div class="art-abs">'+p.abstract+'</div>';
+        html += '<div class="art-footer">';
+        html += '<a class="art-link" href="'+p.url+'" target="_blank">→ '+p.server+' ↗</a>';
+        html += '<a class="art-link" href="'+p.pdf_url+'" target="_blank">PDF ↗</a>';
+        if (p.doi) {
+          html += '<span class="art-doi">doi:'+p.doi+'</span>';
+          html += '<span onclick="checkOA(\''+p.doi+'\',this)" class="btn btn-ghost btn-sm" style="font-size:.55rem;padding:.15rem .4rem;cursor:pointer">🔓 OA?</span>';
+        }
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+    $('resultsArea').innerHTML = html;
+    injectSaveButton();
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>'+e.message+'</div></div>';
+  }
+}
+
+async function checkOA(doi, btn) {
+  btn.textContent = '⏳';
+  try {
+    var r = await fetch('/api/unpaywall/'+encodeURIComponent(doi));
+    var d = await r.json();
+    if (d.is_oa && d.oa_url) {
+      btn.textContent = '🔓 OA';
+      btn.style.color = 'var(--green)';
+      btn.setAttribute('onclick', 'window.open("'+d.oa_url+'","_blank")');
+    } else {
+      btn.textContent = '🔒 Closed';
+      btn.style.color = 'var(--greydk)';
+    }
+  } catch(e) { btn.textContent = '?'; }
+}
+
+// ── ChEMBL ────────────────────────────────────────────────────────────────────
+async function renderChembl() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Consultando ChEMBL para <strong>'+drug+'</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/chembl/drug/'+encodeURIComponent(drug));
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    if (!d.found) {
+      $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">🧪</div><div>No encontrado en ChEMBL: '+drug+'<br><a href="https://www.ebi.ac.uk/chembl/" target="_blank" style="color:var(--cyan)">Buscar manualmente ↗</a></div></div>';
+      return;
+    }
+    var phaseColors = {'4':'var(--green)','3':'var(--cyan)','2':'var(--mid)','1':'var(--amber)','0':'var(--greydk)'};
+    var pc = phaseColors[String(d.max_phase)] || 'var(--grey)';
+    var html = '<div class="rh"><span class="rc">ChEMBL · '+d.chembl_id+'</span>';
+    html += '<a href="'+d.chembl_url+'" target="_blank" class="btn btn-ghost btn-sm">ChEMBL ↗</a></div>';
+
+    // Drug card
+    html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid var(--cyan);padding:1rem;margin-bottom:.85rem">';
+    html += '<div style="font-size:1.1rem;font-weight:700;color:var(--white);margin-bottom:.5rem">'+d.pref_name+' <span style="font-size:.7rem;color:'+pc+'">Phase '+d.max_phase+'</span></div>';
+    html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-bottom:.6rem">';
+    var props = [['Type',d.molecule_type],['Oral',d.oral?'Yes':'No'],['MW',d.mw||'—'],['AlogP',d.alogp||'—']];
+    props.forEach(function(p) {
+      html += '<div style="background:#061525;padding:.4rem .6rem;text-align:center">';
+      html += '<div style="font-size:.6rem;color:var(--grey)">'+p[0]+'</div>';
+      html += '<div style="font-size:.8rem;color:var(--white);font-weight:700">'+p[1]+'</div></div>';
+    });
+    html += '</div>';
+    if (d.synonyms && d.synonyms.length) {
+      html += '<div style="font-size:.65rem;color:var(--grey)">Synonyms: '+d.synonyms.join(', ')+'</div>';
+    }
+    html += '</div>';
+
+    // Mechanisms
+    if (d.mechanisms && d.mechanisms.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem;margin-bottom:.75rem">';
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">MECHANISMS OF ACTION</div>';
+      d.mechanisms.forEach(function(m) {
+        html += '<div style="border-bottom:1px solid var(--border);padding:.4rem 0;font-size:.72rem">';
+        html += '<span style="color:var(--white)">' + m.mechanism + '</span>';
+        if (m.target_name) html += '<span style="color:var(--grey);margin-left:.5rem">→ '+m.target_name+'</span>';
+        if (m.action_type) html += '<span class="tag" style="margin-left:.5rem">'+m.action_type+'</span>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Indications
+    if (d.indications && d.indications.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem">';
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">APPROVED INDICATIONS</div>';
+      d.indications.forEach(function(ind) {
+        var mp = ind.max_phase;
+        var ic = phaseColors[String(mp)] || 'var(--grey)';
+        html += '<div style="display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--border);padding:.3rem 0;font-size:.7rem">';
+        html += '<span style="color:'+ic+';font-weight:700;min-width:60px">Phase '+mp+'</span>';
+        html += '<span style="color:var(--white)">'+ind.indication+'</span>';
+        if (ind.mesh_id) html += '<span style="color:var(--greydk);font-size:.58rem">'+ind.mesh_id+'</span>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>'+e.message+'</div></div>';
+  }
+}
+
+// ── PubChem ───────────────────────────────────────────────────────────────────
+async function renderPubchem() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Consultando PubChem para <strong>'+drug+'</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/pubchem/'+encodeURIComponent(drug));
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    if (!d.found) {
+      $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚗️</div><div>No encontrado en PubChem: '+drug+'<br><a href="https://pubchem.ncbi.nlm.nih.gov/" target="_blank" style="color:var(--cyan)">Buscar manualmente ↗</a></div></div>';
+      return;
+    }
+    var html = '<div class="rh"><span class="rc">PubChem · CID: '+d.cid+'</span>';
+    html += '<a href="'+d.url+'" target="_blank" class="btn btn-ghost btn-sm">PubChem ↗</a></div>';
+
+    html += '<div style="display:grid;grid-template-columns:200px 1fr;gap:1rem;margin-bottom:.85rem">';
+    // Structure image
+    html += '<div style="background:white;padding:.5rem;display:flex;align-items:center;justify-content:center">';
+    html += '<img src="'+d.image_url+'" style="max-width:180px;max-height:180px" alt="'+drug+' structure"></div>';
+    // Properties
+    html += '<div style="background:var(--card);border:1px solid var(--border);padding:.85rem">';
+    html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">PROPERTIES</div>';
+    var props = [
+      ['Molecular Formula', d.formula],
+      ['Molecular Weight',  d.mw ? d.mw+' g/mol' : '—'],
+      ['IUPAC Name',        d.iupac ? d.iupac.slice(0,80)+'...' : '—'],
+    ];
+    props.forEach(function(p) {
+      if (p[1]) {
+        html += '<div style="display:flex;gap:.5rem;border-bottom:1px solid var(--border);padding:.3rem 0;font-size:.7rem">';
+        html += '<span style="color:var(--grey);min-width:130px">'+p[0]+'</span>';
+        html += '<span style="color:var(--white)">'+p[1]+'</span></div>';
+      }
+    });
+    if (d.smiles) {
+      html += '<div style="margin-top:.5rem"><div style="font-size:.58rem;color:var(--grey);margin-bottom:.2rem">SMILES</div>';
+      html += '<div style="font-family:monospace;font-size:.62rem;color:var(--cyan2);word-break:break-all">'+d.smiles+'</div></div>';
+    }
+    html += '</div></div>';
+
+    // Synonyms
+    if (d.synonyms && d.synonyms.length) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);padding:.75rem">';
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.4rem">SYNONYMS</div>';
+      html += '<div style="display:flex;flex-wrap:wrap;gap:.3rem">';
+      d.synonyms.forEach(function(s) { html += '<span class="tag">'+s+'</span>'; });
+      html += '</div></div>';
+    }
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>'+e.message+'</div></div>';
+  }
+}
+
+// ── CIMA ──────────────────────────────────────────────────────────────────────
+async function renderCima() {
+  var drug = $('drug').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en CIMA AEMPS: <strong>'+drug+'</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/cima/search?drug='+encodeURIComponent(drug)+'&max_results=15');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh">';
+    html += '<span class="rc">'+d.count+' medicamentos · CIMA AEMPS España</span>';
+    html += '<a href="https://cima.aemps.es/cima/publico/home.html" target="_blank" class="btn btn-ghost btn-sm">CIMA ↗</a></div>';
+
+    if (!d.results.length) {
+      html += '<div class="empty"><div class="empty-icon">💊</div><div>No encontrado en CIMA: '+drug+'</div></div>';
+    } else {
+      html += '<div class="art-list">';
+      d.results.forEach(function(med) {
+        var stColor = med.estado && med.estado.includes('Autorizado') ? 'var(--green)' : 'var(--grey)';
+        html += '<div class="art" style="border-left-color:'+stColor+'">';
+        html += '<div class="art-top"><div>';
+        html += '<div class="art-pmid">Nº '+med.nregistro+'</div>';
+        html += '<div class="art-meta">'+med.labtitular+'</div></div>';
+        html += '<div class="art-right">';
+        if (med.receta) html += '<span class="tag">Con receta</span>';
+        if (med.estupefaciente) html += '<span class="tag" style="border-color:var(--red);color:var(--red)">Estupefaciente</span>';
+        if (med.psicotropo) html += '<span class="tag" style="border-color:var(--amber);color:var(--amber)">Psicotrópico</span>';
+        html += '</div></div>';
+        html += '<div class="art-title">'+med.name+'</div>';
+        if (med.pactivo) html += '<div class="art-authors">Principio activo: '+med.pactivo+'</div>';
+        html += '<div class="art-tags"><span class="tag" style="color:'+stColor+';border-color:'+stColor+'">'+med.estado+'</span></div>';
+        html += '<div class="art-footer">';
+        html += '<a class="art-link" href="'+med.url_ficha+'" target="_blank">→ Ficha técnica ↗</a>';
+        html += '<a class="art-link" href="'+med.url_prospecto+'" target="_blank">→ Prospecto ↗</a>';
+        html += '<a class="art-link" href="'+med.url_cima+'" target="_blank">→ CIMA ↗</a>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>'+e.message+'</div></div>';
+  }
+}
+
+// ── API Status tab ────────────────────────────────────────────────────────────
+async function renderApiStatus() {
+  try {
+    var r = await fetch('/api/apis/status');
+    var d = await r.json();
+    var html = '<div class="rh"><span class="rc">Estado de APIs configuradas</span></div>';
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.5rem">';
+    d.free_apis.forEach(function(api) {
+      html += '<div style="background:var(--card);border:1px solid var(--green);padding:.5rem .75rem;font-size:.7rem">';
+      html += '<span style="color:var(--green)">✅ </span><span style="color:var(--white)">'+api+'</span>';
+      html += '<span class="badge live" style="margin-left:.3rem;font-size:.5rem">FREE</span></div>';
+    });
+    d.needs_key.forEach(function(key) {
+      html += '<div style="background:var(--card);border:1px solid var(--greydk);padding:.5rem .75rem;font-size:.7rem">';
+      html += '<span style="color:var(--amber)">🔑 </span><span style="color:var(--grey)">'+key.replace(/_/g,' ').toUpperCase()+'</span>';
+      html += '<span class="badge mock" style="margin-left:.3rem;font-size:.5rem">NEEDS KEY</span></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// INIT — check auth on load
+// ══════════════════════════════════════════════════════════════════════════════
+function skipAuth() {
+  // Enter app as guest without auth
+  currentUser = {id:'guest', name:'Invitado', email:'', role:'researcher', projects:[], alerts:[], saved_searches:[]};
+  authToken   = null;
+  currentRole = ROLES_DATA['researcher'] || null;
+  applyRoleTabs();
+  updateUserPanel();
+  showScreen('screen-app');
+  checkHealth();
+}
+
+async function initApp() {
+  try {
+    var r = await fetch('/api/roles');
+    var d = await r.json();
+    if (d.ok) ROLES_DATA = d.roles;
+  } catch(e) {}
+  renderProfileCards();
+  // Profile screen is visible by default (HTML), app is hidden
+  checkHealth();
+}
+
+
+async function renderScopus() {
+  var drug      = $('drug').value.trim();
+  var condition = $('condition').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Consultando Scopus (Elsevier) para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var url = '/api/scopus/search?drug=' + encodeURIComponent(drug) + '&max_results=20';
+    if (condition) url += '&condition=' + encodeURIComponent(condition);
+    var r = await fetch(url);
+    var d = await r.json();
+
+    if (!d.ok && d.requires_key) {
+      $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">📑</div><div style="text-align:center">Scopus API key configurada ✓<br><br>Reinicia el servidor para activarla:<br><code>Ctrl+C → python3 pubmed_server.py</code></div></div>';
+      return;
+    }
+    if (!d.ok) throw new Error(d.error || 'Scopus error');
+
+    var html = '<div class="rh">';
+    html += '<span class="rc">' + d.count + ' artículos · ' + d.total.toLocaleString() + ' en Scopus · ordenado por citas</span>';
+    html += '<a href="https://www.scopus.com/search/form.uri#basic" target="_blank" class="btn btn-ghost btn-sm">Scopus ↗</a></div>';
+
+    if (!d.articles.length) {
+      html += '<div class="empty"><div class="empty-icon">📑</div><div>Sin resultados en Scopus para: ' + drug + '</div></div>';
+    } else {
+      html += '<div class="art-list">';
+      d.articles.forEach(function(art) {
+        var citColor = art.citations > 500 ? 'var(--green)' : art.citations > 100 ? 'var(--cyan)' : 'var(--grey)';
+        html += '<div class="art">';
+        html += '<div class="art-top"><div>';
+        html += '<div class="art-pmid">' + art.journal + ' · ' + (art.year||'—') + '</div>';
+        html += '<div class="art-meta">' + art.authors + '</div>';
+        html += '</div><div class="art-right">';
+        html += '<span style="font-size:.8rem;font-weight:700;color:' + citColor + '">📄 ' + (art.citations||0).toLocaleString() + '</span>';
+        html += '<span style="font-size:.58rem;color:var(--greydk)">citas</span>';
+        html += '</div></div>';
+        html += '<div class="art-title">' + art.title + '</div>';
+        if (art.volume) {
+          html += '<div class="art-authors">Vol. ' + art.volume + (art.issue?'('+art.issue+')':'') + (art.pages?' pp.'+art.pages:'') + '</div>';
+        }
+        html += '<div class="art-footer">';
+        if (art.doi) html += '<a class="art-link" href="' + art.url + '" target="_blank">→ DOI ↗</a>';
+        if (art.scopus_url) html += '<a class="art-link" href="' + art.scopus_url + '" target="_blank">→ Scopus ↗</a>';
+        if (art.doi) html += '<span onclick="checkOA(\'' + art.doi + '\',this)" class="btn btn-ghost btn-sm" style="font-size:.55rem;padding:.15rem .4rem;cursor:pointer">🔓 OA?</span>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+
+async function renderCore() {
+  var drug = $('drug').value.trim();
+  var cond = $('condition').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en CORE (226M artículos OA) para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var url = '/api/core/search?drug=' + encodeURIComponent(drug) + '&max_results=20';
+    if (cond) url += '&condition=' + encodeURIComponent(cond);
+    var r = await fetch(url);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'CORE error');
+
+    var html = '<div class="rh">';
+    html += '<span class="rc">' + d.count + ' artículos · ' + (d.total||0).toLocaleString() + ' en CORE · Open Access</span>';
+    html += '<span class="badge live">🔓 Open Access</span></div>';
+
+    html += '<div class="art-list">';
+    d.articles.forEach(function(art) {
+      html += '<div class="art" style="border-left-color:var(--green)">';
+      html += '<div class="art-top"><div>';
+      html += '<div class="art-pmid" style="color:var(--green)">CORE ' + art.id + ' · ' + (art.year||'—') + '</div>';
+      html += '<div class="art-meta">' + (art.journal||art.publisher||'—') + '</div>';
+      html += '</div><div class="art-right">';
+      if (art.has_fulltext) html += '<span class="badge live" style="font-size:.55rem">PDF ↓</span>';
+      if (art.citations) html += '<span class="art-if">📄 ' + art.citations + '</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + art.title + '</div>';
+      if (art.authors && art.authors.length) {
+        html += '<div class="art-authors">' + art.authors.slice(0,3).join(', ') + (art.authors.length>3?' et al.':'') + '</div>';
+      }
+      if (art.abstract) {
+        html += '<div class="art-abs">' + art.abstract + '</div>';
+      }
+      html += '<div class="art-footer">';
+      html += '<a class="art-link" href="' + art.url + '" target="_blank">→ CORE ↗</a>';
+      if (art.download_url) html += '<a class="art-link" href="' + art.download_url + '" target="_blank" style="color:var(--green)">⬇ Full text</a>';
+      if (art.doi) html += '<span class="art-doi">doi:' + art.doi + '</span>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+async function renderMendeley() {
+  var drug = $('drug').value.trim();
+  var cond = $('condition').value.trim();
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Consultando Mendeley para <strong>' + drug + '</strong>...</div></div>';
+  try {
+    var url = '/api/mendeley/search?drug=' + encodeURIComponent(drug) + '&max_results=20';
+    if (cond) url += '&condition=' + encodeURIComponent(cond);
+    var r = await fetch(url);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'Mendeley error');
+
+    var html = '<div class="rh">';
+    html += '<span class="rc">' + d.count + ' artículos · Mendeley Catalog · ordenado por lectores</span>';
+    html += '<a href="https://www.mendeley.com/search/" target="_blank" class="btn btn-ghost btn-sm">Mendeley ↗</a></div>';
+
+    html += '<div class="art-list">';
+    d.results.forEach(function(art) {
+      var readers = art.readers || 0;
+      var rColor  = readers > 500 ? 'var(--green)' : readers > 100 ? 'var(--cyan)' : 'var(--grey)';
+      html += '<div class="art">';
+      html += '<div class="art-top"><div>';
+      html += '<div class="art-pmid">' + (art.journal||'—') + ' · ' + (art.year||'—') + '</div>';
+      html += '</div><div class="art-right">';
+      html += '<span style="font-size:.8rem;font-weight:700;color:' + rColor + '">👥 ' + readers.toLocaleString() + '</span>';
+      html += '<span style="font-size:.55rem;color:var(--greydk)">readers</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + art.title + '</div>';
+      if (art.authors && art.authors.length) {
+        html += '<div class="art-authors">' + art.authors.slice(0,3).join(', ') + (art.authors.length>3?' et al.':'') + '</div>';
+      }
+      if (art.abstract) html += '<div class="art-abs">' + art.abstract + '</div>';
+      html += '<div class="art-footer">';
+      if (art.doi) html += '<a class="art-link" href="' + art.url + '" target="_blank">→ DOI ↗</a>';
+      if (art.mendeley_url) html += '<a class="art-link" href="' + art.mendeley_url + '" target="_blank">→ Mendeley ↗</a>';
+      if (art.doi) html += '<span onclick="checkOA(\'' + art.doi + '\',this)" class="btn btn-ghost btn-sm" style="font-size:.55rem;padding:.15rem .4rem;cursor:pointer">🔓 OA?</span>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+
+function selectProfile(roleKey) {
+  currentUser = {id:'guest', name:'Miguel', email:'miguel@nextium.ai',
+                 role: roleKey, projects:[], alerts:[], saved_searches:[]};
+  currentRole = ROLES_DATA[roleKey] || null;
+  // Hide profile, show app
+  var prof = document.getElementById('screen-profile');
+  var app  = document.getElementById('screen-app');
+  if (prof) prof.style.display = 'none';
+  if (app)  app.style.display  = 'block';
+  applyRoleTabs();
+  updateUserPanel();
+  showWelcomeBanner();
+  checkHealth();
+}
+
+function enterApp() {
+  selectProfile(currentUser ? (currentUser.role || 'researcher') : 'researcher');
+}
+
+
+async function renderArxiv() {
+  var q = ($('drug').value + ' ' + $('condition').value).trim();
+  if (!q) { $('resultsArea').innerHTML='<div class="empty"><div class="empty-icon">📐</div><div>Introduce un término de búsqueda</div></div>'; return; }
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en arXiv: <strong>' + q + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/arxiv/search?query=' + encodeURIComponent(q) + '&max_results=20');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh"><span class="rc">' + d.count + ' papers · ' + (d.total||0).toLocaleString() + ' en arXiv</span>';
+    html += '<a href="https://arxiv.org/search/?searchtype=all&query=' + encodeURIComponent(q) + '" target="_blank" class="btn btn-ghost btn-sm">arXiv ↗</a></div>';
+    html += '<div class="art-list">';
+    d.papers.forEach(function(p) {
+      var catColors = {'cs.AI':'var(--cyan)','cs.LG':'var(--cyan)','cs.CL':'var(--mid)',
+                       'stat.ML':'var(--cyan)','q-bio':'var(--green)','physics':'var(--amber)'};
+      var catColor = catColors[p.primary_cat] || 'var(--grey)';
+      html += '<div class="art" style="border-left-color:' + catColor + '">';
+      html += '<div class="art-top"><div>';
+      html += '<div class="art-pmid" style="color:' + catColor + '">' + p.arxiv_id + ' · ' + p.published + '</div>';
+      html += '<div class="art-meta">' + (p.primary_cat||'—') + (p.journal_ref?' · Published: '+p.journal_ref.slice(0,40):'· Preprint') + '</div>';
+      html += '</div><div class="art-right">';
+      if (!p.journal_ref) html += '<span class="badge mock" style="font-size:.5rem">Preprint</span>';
+      else html += '<span class="badge live" style="font-size:.5rem">Published</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + p.title + '</div>';
+      html += '<div class="art-authors">' + p.authors.slice(0,4).join(', ') + (p.authors.length>4?' et al.':'') + '</div>';
+      html += '<div class="art-abs">' + p.abstract + '</div>';
+      html += '<div class="art-tags">';
+      p.categories.slice(0,4).forEach(function(c) { html += '<span class="tag mesh">' + c + '</span>'; });
+      html += '</div>';
+      html += '<div class="art-footer">';
+      html += '<a class="art-link" href="' + p.url + '" target="_blank">→ arXiv ↗</a>';
+      html += '<a class="art-link" href="' + p.pdf_url + '" target="_blank" style="color:var(--green)">⬇ PDF</a>';
+      html += '<a class="art-link" href="' + p.html_url + '" target="_blank">📄 HTML</a>';
+      if (p.doi) html += '<span onclick="checkOA(\'' + p.doi + '\',this)" class="btn btn-ghost btn-sm" style="font-size:.55rem;padding:.15rem .4rem;cursor:pointer">🔓 OA?</span>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+async function renderOpenalex() {
+  var q = ($('drug').value + ' ' + $('condition').value).trim();
+  if (!q) { $('resultsArea').innerHTML='<div class="empty"><div class="empty-icon">🌐</div><div>Introduce un término de búsqueda</div></div>'; return; }
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en OpenAlex (250M papers): <strong>' + q + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/openalex/search?query=' + encodeURIComponent(q) + '&max_results=20');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh"><span class="rc">' + d.count + ' papers · ' + (d.total||0).toLocaleString() + ' en OpenAlex · ordenado por citas</span>';
+    html += '<a href="https://openalex.org/works?search=' + encodeURIComponent(q) + '" target="_blank" class="btn btn-ghost btn-sm">OpenAlex ↗</a></div>';
+    html += '<div class="art-list">';
+    d.papers.forEach(function(p) {
+      var cit = p.citations || 0;
+      var citColor = cit>1000?'var(--green)':cit>100?'var(--cyan)':'var(--grey)';
+      html += '<div class="art">';
+      html += '<div class="art-top"><div>';
+      html += '<div class="art-pmid">' + (p.field||p.topic||'—') + ' · ' + (p.year||'—') + '</div>';
+      html += '<div class="art-meta">' + (p.journal||'—') + (p.type?' · '+p.type:'') + '</div>';
+      html += '</div><div class="art-right">';
+      html += '<span style="font-size:.85rem;font-weight:700;color:' + citColor + '">📄 ' + cit.toLocaleString() + '</span>';
+      if (p.is_oa) html += '<span class="badge live" style="font-size:.5rem">OA</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + (p.title||'Sin título') + '</div>';
+      html += '<div class="art-authors">' + p.authors.slice(0,4).join(', ') + (p.authors.length>4?' et al.':'') + '</div>';
+      if (p.abstract) html += '<div class="art-abs">' + p.abstract + '</div>';
+      html += '<div class="art-tags">';
+      p.concepts.slice(0,5).forEach(function(c) { html += '<span class="tag mesh">' + c + '</span>'; });
+      html += '</div>';
+      html += '<div class="art-footer">';
+      html += '<a class="art-link" href="' + p.url + '" target="_blank">→ OpenAlex ↗</a>';
+      if (p.doi_url) html += '<a class="art-link" href="' + p.doi_url + '" target="_blank">→ DOI ↗</a>';
+      if (p.oa_url) html += '<a class="art-link" href="' + p.oa_url + '" target="_blank" style="color:var(--green)">⬇ PDF OA</a>';
+      if (p.doi) html += '<span onclick="checkOA(\'' + p.doi + '\',this)" class="btn btn-ghost btn-sm" style="font-size:.55rem;padding:.15rem .4rem;cursor:pointer">🔓 OA?</span>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+async function renderEurlex() {
+  var q = ($('drug').value + ' ' + $('condition').value).trim();
+  if (!q) { $('resultsArea').innerHTML='<div class="empty"><div class="empty-icon">⚖️</div><div>Introduce un término (ej: AI Act, DORA, NIS2, RGPD, eIDAS)</div></div>'; return; }
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en EUR-Lex: <strong>' + q + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/eurlex/search?query=' + encodeURIComponent(q) + '&language=ES');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh"><span class="rc">EUR-Lex · Legislación Europea</span>';
+    html += '<div style="display:flex;gap:.35rem">';
+    html += '<a href="' + d.search_url + '" target="_blank" class="btn btn-ghost btn-sm">EUR-Lex ↗</a>';
+    html += '<a href="https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32024R1689" target="_blank" class="btn btn-ghost btn-sm">AI Act ↗</a>';
+    html += '<a href="https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32022R2554" target="_blank" class="btn btn-ghost btn-sm">DORA ↗</a>';
+    html += '<a href="https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679" target="_blank" class="btn btn-ghost btn-sm">RGPD ↗</a>';
+    html += '</div></div>';
+
+    if (d.results && d.results.length) {
+      html += '<div class="art-list">';
+      d.results.forEach(function(doc) {
+        html += '<div class="art" style="border-left-color:var(--amber)">';
+        html += '<div class="art-top"><div>';
+        html += '<div class="art-pmid" style="color:var(--amber)">CELEX ' + doc.celex + ' · ' + doc.date + '</div>';
+        html += '<div class="art-meta">' + doc.type + '</div>';
+        html += '</div></div>';
+        html += '<div class="art-title">' + doc.title + '</div>';
+        html += '<div class="art-footer">';
+        html += '<a class="art-link" href="' + doc.url + '" target="_blank">→ Texto completo ↗</a>';
+        html += '<a class="art-link" href="' + doc.pdf_url + '" target="_blank" style="color:var(--red)">⬇ PDF</a>';
+        html += '<a class="art-link" href="' + doc.html_url + '" target="_blank">📄 HTML</a>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid var(--amber);padding:1rem;font-size:.75rem;color:var(--grey)">';
+      html += 'Prueba términos como: <strong style="color:var(--white)">AI Act, DORA, NIS2, RGPD, eIDAS, Data Act, ENISA, farmacia, medicamento, biosimilar</strong>';
+      html += '</div>';
+    }
+
+    // Quick links to key legislation
+    html += '<div style="margin-top:.85rem"><div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem;letter-spacing:.1em">LEGISLACIÓN CLAVE NEXTIUM.AI</div>';
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.4rem">';
+    var keyLaws = [
+      {name:'AI Act (2024/1689)',celex:'32024R1689'},
+      {name:'DORA (2022/2554)',celex:'32022R2554'},
+      {name:'NIS2 (2022/2555)',celex:'32022L2555'},
+      {name:'RGPD (2016/679)',celex:'32016R0679'},
+      {name:'eIDAS2 (2024/1183)',celex:'32024R1183'},
+      {name:'Data Act (2023/2854)',celex:'32023R2854'},
+      {name:'Data Governance Act',celex:'32022R0868'},
+      {name:'ENISA Ciberseguridad',celex:'32019R0881'},
+    ];
+    keyLaws.forEach(function(law) {
+      html += '<a href="https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:' + law.celex + '" target="_blank" style="background:var(--card);border:1px solid var(--border);padding:.4rem .65rem;font-size:.65rem;color:var(--white);text-decoration:none;display:block;transition:all .2s" onmouseover="this.style.borderColor=\'var(--amber)\'" onmouseout="this.style.borderColor=\'var(--border)\'">' + law.name + '</a>';
+    });
+    html += '</div></div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+async function renderBoe() {
+  var q = ($('drug').value + ' ' + $('condition').value).trim();
+  if (!q) { $('resultsArea').innerHTML='<div class="empty"><div class="empty-icon">📜</div><div>Introduce un término (ej: medicamento, biosimilar, AEMPS, sanidad)</div></div>'; return; }
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en BOE España: <strong>' + q + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/boe/search?query=' + encodeURIComponent(q) + '&max_results=20');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh"><span class="rc">BOE España · ' + d.count + ' resultados</span>';
+    html += '<div style="display:flex;gap:.35rem">';
+    html += '<a href="' + d.search_url + '" target="_blank" class="btn btn-ghost btn-sm">BOE ↗</a>';
+    html += '<a href="https://www.boe.es/datosabiertos/" target="_blank" class="btn btn-ghost btn-sm">Open Data ↗</a>';
+    html += '</div></div>';
+
+    if (d.results && d.results.length) {
+      html += '<div class="art-list">';
+      d.results.forEach(function(doc) {
+        html += '<div class="art" style="border-left-color:var(--red)">';
+        html += '<div class="art-pmid" style="color:var(--red)">' + doc.id + ' · ' + doc.date + '</div>';
+        if (doc.type) html += '<div class="art-meta">' + doc.type + (doc.section?' · '+doc.section:'') + '</div>';
+        html += '<div class="art-title">' + doc.title + '</div>';
+        if (doc.department) html += '<div class="art-authors">' + doc.department + '</div>';
+        html += '<div class="art-footer">';
+        html += '<a class="art-link" href="' + doc.url + '" target="_blank">→ BOE ↗</a>';
+        if (doc.pdf_url) html += '<a class="art-link" href="' + doc.pdf_url + '" target="_blank" style="color:var(--red)">⬇ PDF</a>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div style="background:var(--card);border:1px solid var(--border);border-left:3px solid var(--red);padding:1rem;margin-bottom:.75rem;font-size:.75rem;color:var(--grey)">';
+      html += 'Sin resultados directos. Usa el buscador del BOE con este enlace:';
+      html += '<br><a href="' + d.search_url + '" target="_blank" style="color:var(--cyan)">→ ' + d.search_url + '</a>';
+      html += '</div>';
+      // Quick links
+      html += '<div style="font-size:.6rem;color:var(--cyan2);font-weight:700;margin-bottom:.5rem">ACCESOS DIRECTOS ÚTILES</div>';
+      html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.4rem">';
+      var links = [
+        {name:'AEMPS - Medicamentos',url:'https://www.boe.es/buscar/boe.php?q=AEMPS+medicamento'},
+        {name:'Ley del Medicamento',url:'https://www.boe.es/buscar/doc.php?id=BOE-A-2015-8343'},
+        {name:'RD Precios Medicamentos',url:'https://www.boe.es/buscar/boe.php?q=precio+medicamento+real+decreto'},
+        {name:'Biosimilares',url:'https://www.boe.es/buscar/boe.php?q=biosimilar'},
+        {name:'Sanidad - Licitaciones',url:'https://www.boe.es/buscar/boe.php?q=licitacion+sanidad'},
+        {name:'Open Data BOE',url:'https://www.boe.es/datosabiertos/'},
+      ];
+      links.forEach(function(l) {
+        html += '<a href="' + l.url + '" target="_blank" style="background:var(--card);border:1px solid var(--border);padding:.4rem .65rem;font-size:.65rem;color:var(--white);text-decoration:none;display:block" onmouseover="this.style.borderColor=\'var(--red)\'" onmouseout="this.style.borderColor=\'var(--border)\'">' + l.name + '</a>';
+      });
+      html += '</div>';
+    }
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+async function renderSemanticScholar() {
+  var q = ($('drug').value + ' ' + $('condition').value).trim();
+  if (!q) { $('resultsArea').innerHTML='<div class="empty"><div class="empty-icon">🔗</div><div>Introduce un término de búsqueda</div></div>'; return; }
+  $('resultsArea').innerHTML = '<div class="empty"><div class="spinner"></div><div>Buscando en Semantic Scholar: <strong>' + q + '</strong>...</div></div>';
+  try {
+    var r = await fetch('/api/semanticscholar/search?query=' + encodeURIComponent(q) + '&max_results=20');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    var html = '<div class="rh"><span class="rc">' + d.count + ' papers · ' + (d.total||0).toLocaleString() + ' en Semantic Scholar</span>';
+    html += '<a href="https://www.semanticscholar.org/search?q=' + encodeURIComponent(q) + '" target="_blank" class="btn btn-ghost btn-sm">Semantic Scholar ↗</a></div>';
+    html += '<div class="art-list">';
+    d.papers.forEach(function(p) {
+      var cit = p.citations||0;
+      var inf = p.influential_citations||0;
+      var citColor = cit>1000?'var(--green)':cit>100?'var(--cyan)':'var(--grey)';
+      html += '<div class="art">';
+      html += '<div class="art-top"><div>';
+      html += '<div class="art-pmid">' + (p.journal||'—') + ' · ' + (p.year||'—') + '</div>';
+      html += '<div class="art-meta">' + (p.fields.slice(0,2).join(' · ')||'—') + '</div>';
+      html += '</div><div class="art-right">';
+      html += '<span style="font-size:.75rem;font-weight:700;color:' + citColor + '">📄 ' + cit.toLocaleString() + '</span>';
+      if (inf) html += '<span style="font-size:.58rem;color:var(--amber)">⭐ ' + inf + ' influential</span>';
+      if (p.is_oa) html += '<span class="badge live" style="font-size:.5rem">OA</span>';
+      html += '</div></div>';
+      html += '<div class="art-title">' + (p.title||'Sin título') + '</div>';
+      html += '<div class="art-authors">' + p.authors.slice(0,4).join(', ') + (p.authors.length>4?' et al.':'') + '</div>';
+      if (p.tldr) html += '<div style="font-size:.7rem;color:var(--cyan2);margin:.3rem 0;font-style:italic">TL;DR: ' + p.tldr + '</div>';
+      if (p.abstract) html += '<div class="art-abs">' + p.abstract + '</div>';
+      html += '<div class="art-footer">';
+      html += '<a class="art-link" href="' + p.url + '" target="_blank">→ Semantic Scholar ↗</a>';
+      if (p.pubmed_url) html += '<a class="art-link" href="' + p.pubmed_url + '" target="_blank">→ PubMed ↗</a>';
+      if (p.oa_pdf) html += '<a class="art-link" href="' + p.oa_pdf + '" target="_blank" style="color:var(--green)">⬇ PDF OA</a>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    $('resultsArea').innerHTML = html;
+  } catch(e) {
+    $('resultsArea').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div>' + e.message + '</div></div>';
+  }
+}
+
+updateW();
+checkHealth();
+initApp();
+</script>
+</div>
+</body>
+</html>

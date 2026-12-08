@@ -1,0 +1,31 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# NEXTIUM — Node labels para GPU scheduling
+#
+# Apply labels primero:
+#   kubectl label node nextium-gpu-1 accelerator=nvidia-rtx4090
+#   kubectl label node nextium-gpu-2 accelerator=nvidia-rtx4090
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Ejemplo de pod con GPU constraint:
+# Usar en cualquier deployment que necesite GPU
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gpu-inference-example
+  namespace: nextium
+spec:
+  nodeSelector:
+    accelerator: nvidia-rtx4090
+  tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+  containers:
+  - name: inference
+    image: python:3.11-slim
+    resources:
+      limits:
+        nvidia.com/gpu: 1    # Request 1 GPU
+      requests:
+        nvidia.com/gpu: 1
