@@ -19,6 +19,9 @@ from datetime import datetime
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Optional
+import os
+from dotenv import load_dotenv
+load_dotenv()
 from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
